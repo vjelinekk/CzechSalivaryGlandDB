@@ -44,20 +44,16 @@ const sanitizePatientForML = (patient: PatientDto): MLPatient => {
         pathological_t_code: patient.t_klasifikace_patologicka as string | null,
         clinical_grade_code: patient.tnm_klasifikace_klinicka as string | null,
         pathological_grade_code: patient.tnm_klasifikace_patologicka as
-            | string
-            | null,
+            string | null,
         lymphatic_invasion: patient.lymfovaskularni_invaze_histopatologie as
-            | string
-            | null,
+            string | null,
         perineural_invasion: patient.perineuralni_invaze_histopatologie as
-            | string
-            | null,
+            string | null,
         positive_node_count: toNum(
             patient.pocet_lymfatickych_uzlin_s_metastazou_histopatologie
         ),
         extranodal_extension: patient.extranodalni_sireni_histopatologie as
-            | string
-            | null,
+            string | null,
         is_alive: patient.stav === 'alive',
         diagnosis_date: patient.rok_diagnozy ?? undefined,
         death_date: patient.datum_umrti,
@@ -204,8 +200,7 @@ export const calculateRiskScore = async (
 
     const output = await executePythonMLSidecar(input, onProgress)
     const result = output.result as
-        | MLSurvivalPredictionResult
-        | MLRecurrencePredictionResult
+        MLSurvivalPredictionResult | MLRecurrencePredictionResult
 
     const resultDto: MLPredictionResultDto = {
         ...result,

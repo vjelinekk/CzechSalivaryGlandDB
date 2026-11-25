@@ -336,8 +336,7 @@ export class PatientMapper {
             id_histology_type: histologyTypeId,
             id_histology_subtype: histologySubtypeId,
             ene_result: patient.extranodalni_sireni_vysledek_histopatologie as
-                | 'ENEma (>2 mm)'
-                | 'ENEmi (≤2 mm)',
+                'ENEma (>2 mm)' | 'ENEmi (≤2 mm)',
             extranodal_extension: toIntBool(
                 patient.extranodalni_sireni_histopatologie
             ),
@@ -355,8 +354,7 @@ export class PatientMapper {
                 patient.prokazane_vzdalene_metastazy_histopatologie
             ),
             resection_margin: patient.okraj_resekce_histopatologie as
-                | 'R0'
-                | 'R1',
+                'R0' | 'R1',
             site_of_distant_metastasis: toStr(
                 patient.misto_vyskytu_vzdalene_metastazy_histopatologie
             ),

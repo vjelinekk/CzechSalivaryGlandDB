@@ -98,8 +98,7 @@ const ModelTrainingTab: React.FC<ModelTrainingTabProps> = ({
                                 onChange={(e) =>
                                     setModelType(
                                         e.target.value as
-                                            | 'overall_survival'
-                                            | 'recurrence'
+                                            'overall_survival' | 'recurrence'
                                     )
                                 }
                             >

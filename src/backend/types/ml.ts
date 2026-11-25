@@ -45,9 +45,7 @@ export interface MLInfoInputData {
 }
 
 export type MLInputData =
-    | MLTrainInputData
-    | MLPredictInputData
-    | MLInfoInputData
+    MLTrainInputData | MLPredictInputData | MLInfoInputData
 
 export interface MLRiskFactor {
     feature: string
