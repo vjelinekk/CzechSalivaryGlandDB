@@ -75,7 +75,7 @@ The application is built using **Electron** and **React**, ensuring cross-platfo
 -   **IPC:** Communication between the frontend and backend is strictly typed via channels defined in `src/ipc/ipcChannels.ts`.
 -   **Database:** Database schemas are defined in `src/backend/constants.ts` and types in `src/backend/types.ts`. The database is automatically initialized on startup if it doesn't exist.
 -   **Testing:** Write unit tests for new components and logic in the `__tests__` directory.
--   **Formatting:** Follow the Prettier and ESLint configurations (`.prettierrc.json`, `.eslintrc.json`).
+-   **Formatting:** Follow the Prettier and ESLint configurations (`.prettierrc.json`, `eslint.config.mjs`).
 
 ## Database & Security
 
