@@ -1,5 +1,5 @@
 import type IForkTsCheckerWebpackPlugin from 'fork-ts-checker-webpack-plugin'
-// eslint-disable-next-line import/default
+// eslint-disable-next-line import-x/default
 import CopyWebpackPlugin from 'copy-webpack-plugin'
 import path from 'path'
 

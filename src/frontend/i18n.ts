@@ -38,7 +38,7 @@ const loadTranslations = async () => {
 
 export const initI18n = async () => {
     const resources = await loadTranslations()
-    // eslint-disable-next-line import/no-named-as-default-member
+    // eslint-disable-next-line import-x/no-named-as-default-member
     i18n.use(initReactI18next).init({
         resources,
         lng: 'cs',
