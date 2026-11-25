@@ -17,7 +17,7 @@
         "eslint": "eslint .",
         "eslint:fix": "eslint . --fix",
         "test": "jest",
-        "coverage": "jest --coverage --collectCoverageFrom='src/frontend/components/**/*.{ts,tsx}'"
+        "coverage": "jest --coverage"
     },
     "devDependencies": {
         "@babel/core": "^7.24.0",
