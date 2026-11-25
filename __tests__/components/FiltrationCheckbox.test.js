@@ -58,7 +58,7 @@ describe('FiltrationCheckbox component', () => {
         fireEvent.click(
             screen.getByText(i18n.t(formTranslationKeys.submandibular))
         )
-        expect(setFilteredColumnsMock).toBeCalled()
+        expect(setFilteredColumnsMock).toHaveBeenCalled()
         expect(
             screen.getByRole('checkbox', {
                 name: i18n.t(formTranslationKeys.submandibular),
@@ -68,7 +68,7 @@ describe('FiltrationCheckbox component', () => {
         fireEvent.click(
             screen.getByText(i18n.t(formTranslationKeys.submandibular))
         )
-        expect(setFilteredColumnsMock).toBeCalled()
+        expect(setFilteredColumnsMock).toHaveBeenCalled()
         expect(
             screen.getByRole('checkbox', {
                 name: i18n.t(formTranslationKeys.submandibular),
@@ -98,7 +98,7 @@ describe('FiltrationCheckbox component', () => {
             screen.getByText(i18n.t(appTranslationKeys.other))
         ).toBeInTheDocument()
         fireEvent.click(screen.getByText(i18n.t(appTranslationKeys.other)))
-        expect(setFilteredColumnsMock).toBeCalled()
+        expect(setFilteredColumnsMock).toHaveBeenCalled()
         expect(
             screen.getByRole('checkbox', {
                 name: i18n.t(appTranslationKeys.other),
@@ -106,7 +106,7 @@ describe('FiltrationCheckbox component', () => {
         ).toHaveProperty('checked', true)
 
         fireEvent.click(screen.getByText(i18n.t(appTranslationKeys.other)))
-        expect(setFilteredColumnsMock).toBeCalled()
+        expect(setFilteredColumnsMock).toHaveBeenCalled()
         expect(
             screen.getByRole('checkbox', {
                 name: i18n.t(appTranslationKeys.other),
