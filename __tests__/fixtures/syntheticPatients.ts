@@ -8,12 +8,15 @@ export const TNM8 = {
     edition: 1,
     T1: 2,
     T2: 3,
+    T4a: 5,
     T4b: 6,
     N0: 7,
     N1: 8,
+    N2b: 10,
     M0: 14,
     M1: 15,
     stageI: 16,
+    stageII: 17,
     stageIII: 18,
     stageIVB: 20,
     stageIVC: 21,
@@ -156,6 +159,40 @@ export const fullPatient = (
     ...glandFields[formType],
     ...overrides,
 })
+
+// Some values of fullPatient() are not what the forms save (e.g. 'left'
+// instead of 'side-left'). The XLSX import translates values back to the
+// form's keys, so XLSX tests use the form's values.
+export const formPatient = (
+    formType: FormType,
+    overrides: PatientDto = {}
+): PatientDto =>
+    fullPatient(formType, {
+        strana_nalezu: 'side-left',
+        diagnosticke_metody: 'method-uz,method-mri',
+        vysledek_fnab: 'suspected-malignancy',
+        rozsah_chirurgicke_lecby:
+            formType === FormType.parotidMalignant ||
+            formType === FormType.parotidBenign
+                ? 'parotidectomy-i'
+                : 'external-extirpation',
+        extranodalni_sireni_vysledek_histopatologie: 'ENEmi-2mm-or-less',
+        ...(isMalignant(formType)
+            ? {
+                  okraj_resekce_histopatologie: 'r1',
+                  strana_blokove_krcni_disekce: 'same-side',
+                  typ_nd:
+                      formType === FormType.sublingualMalignant
+                          ? 'elective-cN0'
+                          : 'elective-cn0',
+                  rozsah_nd: 'ia,iib,iii',
+                  adjuvantni_terapie: 'rt',
+                  typ_nechirurgicke_terapie: 'chrt',
+              }
+            : // The benign form saves the translated label of the margin.
+              { okraj_resekce_histopatologie: 'R1' }),
+        ...overrides,
+    })
 
 const staging = (
     clinical: [number, number, number, number?],

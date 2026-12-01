@@ -27,6 +27,18 @@ The fixture represents an old database, so do not regenerate it with newer code.
 Patients that backend tests save through the repository functions.
 
 -   `fullPatient()`: a patient of a given form type with every field filled in.
+-   `formPatient()`: the same patient with the values the forms save, for
+    tests that translate values (XLSX export and import).
 -   `STATISTICS_DATASET`: twelve patients and two studies for the statistics
     tests. Expected results in `statistics.test.ts` are counted by hand from
     this dataset, so update them when you change it.
+
+## `legacy-export-v2.xlsx`
+
+An XLSX export in the format of CSGDB v2: the columns of the v2 table
+`form_priusni` (no `id_edition`) with the Czech texts v2 saved, e.g. `Ano`,
+`Žije`, `mukoepidermoidní karcinom` and TNM8 codes such as `Stage II`. It holds
+two synthetic parotid malignant patients, `Legacy One` and `Legacy Two`. It was
+written with exceljs, not by v2 itself.
+
+`legacyExport.ts` exports the fixture's path.
