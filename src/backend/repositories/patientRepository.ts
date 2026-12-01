@@ -226,19 +226,61 @@ export const updatePatient = async (
                     })
                 )
 
-                // 2. Upsert malignant-specific (delete + insert pattern for simplicity)
+                // 2. Upsert malignant-specific (delete + insert pattern for simplicity),
+                // then the location-specific rows, which reference it
                 if (mapped.malignant) {
                     updatePromises.push(
                         runDelete(
                             TableNames.malignantPatient,
                             patientId,
                             'id_patient'
-                        ).then(() =>
-                            runInsert(TableNames.malignantPatient, {
-                                ...mapped.malignant,
-                                id_patient: patientId,
-                            })
                         )
+                            .then(() =>
+                                runInsert(TableNames.malignantPatient, {
+                                    ...mapped.malignant,
+                                    id_patient: patientId,
+                                })
+                            )
+                            .then(() => {
+                                const locationUpserts: Promise<unknown>[] = []
+                                if (mapped.malignantParotid) {
+                                    locationUpserts.push(
+                                        runDelete(
+                                            TableNames.malignantParotidSpecific,
+                                            patientId,
+                                            'id_malignant_patient'
+                                        ).then(() =>
+                                            runInsert(
+                                                TableNames.malignantParotidSpecific,
+                                                {
+                                                    ...mapped.malignantParotid,
+                                                    id_malignant_patient:
+                                                        patientId,
+                                                }
+                                            )
+                                        )
+                                    )
+                                }
+                                if (mapped.malignantSubmandibular) {
+                                    locationUpserts.push(
+                                        runDelete(
+                                            TableNames.malignantSubmandibularSpecific,
+                                            patientId,
+                                            'id_malignant_patient'
+                                        ).then(() =>
+                                            runInsert(
+                                                TableNames.malignantSubmandibularSpecific,
+                                                {
+                                                    ...mapped.malignantSubmandibular,
+                                                    id_malignant_patient:
+                                                        patientId,
+                                                }
+                                            )
+                                        )
+                                    )
+                                }
+                                return Promise.all(locationUpserts)
+                            })
                     )
                 }
 
@@ -258,40 +300,7 @@ export const updatePatient = async (
                     )
                 }
 
-                // 4. Upsert location-specific
-                if (mapped.malignantParotid) {
-                    updatePromises.push(
-                        runDelete(
-                            TableNames.malignantParotidSpecific,
-                            patientId,
-                            'id_malignant_patient'
-                        ).then(() =>
-                            runInsert(TableNames.malignantParotidSpecific, {
-                                ...mapped.malignantParotid,
-                                id_malignant_patient: patientId,
-                            })
-                        )
-                    )
-                }
-                if (mapped.malignantSubmandibular) {
-                    updatePromises.push(
-                        runDelete(
-                            TableNames.malignantSubmandibularSpecific,
-                            patientId,
-                            'id_malignant_patient'
-                        ).then(() =>
-                            runInsert(
-                                TableNames.malignantSubmandibularSpecific,
-                                {
-                                    ...mapped.malignantSubmandibular,
-                                    id_malignant_patient: patientId,
-                                }
-                            )
-                        )
-                    )
-                }
-
-                // 5. Replace biopsy results
+                // 4. Replace biopsy results
                 updatePromises.push(
                     runQueryAll(
                         `DELETE FROM ${TableNames.biopsyResult} WHERE id_patient = ?`,
@@ -318,7 +327,7 @@ export const updatePatient = async (
                     })
                 )
 
-                // 6. Replace histopathology
+                // 5. Replace histopathology
                 updatePromises.push(
                     runDelete(
                         TableNames.histopathology,
@@ -334,7 +343,7 @@ export const updatePatient = async (
                     })
                 )
 
-                // 7. Replace staging for current edition only (preserving other editions)
+                // 6. Replace staging for current edition only (preserving other editions)
                 if (mapped.patientStaging) {
                     updatePromises.push(
                         runQueryAll(
@@ -349,7 +358,7 @@ export const updatePatient = async (
                     )
                 }
 
-                // 8. Replace attachments
+                // 7. Replace attachments
                 updatePromises.push(
                     runQueryAll(
                         `DELETE FROM ${TableNames.attachment} WHERE id_patient = ?`,
