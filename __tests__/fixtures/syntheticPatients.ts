@@ -8,10 +8,15 @@ export const TNM8 = {
     edition: 1,
     T1: 2,
     T2: 3,
+    T4b: 6,
     N0: 7,
     N1: 8,
     M0: 14,
+    M1: 15,
     stageI: 16,
+    stageIII: 18,
+    stageIVB: 20,
+    stageIVC: 21,
 }
 
 export const TNM9 = {

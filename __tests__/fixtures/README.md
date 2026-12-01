@@ -20,6 +20,8 @@ whose database code is identical to v3.0.9.
 
 The fixture represents an old database, so do not regenerate it with newer code.
 
+`dbV309.ts` exports the fixture's path, password and key for the tests.
+
 ## `syntheticPatients.ts`
 
 Patients that backend tests save through the repository functions.

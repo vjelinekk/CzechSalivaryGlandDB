@@ -3,10 +3,12 @@ import os from 'os'
 import path from 'path'
 import { closeDb, openDb } from '../../../src/backend/dbManager'
 
-// Opens a fresh database in a temporary folder; returns its path.
-export const openTempDb = async (): Promise<string> => {
+// Opens a database in a temporary folder, fresh or as a copy of `source`;
+// returns its path.
+export const openTempDb = async (source?: string): Promise<string> => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'csgdb-test-'))
     const dbPath = path.join(tempDir, 'db.sqlite')
+    if (source) fs.copyFileSync(source, dbPath)
     await openDb(dbPath)
     return dbPath
 }
