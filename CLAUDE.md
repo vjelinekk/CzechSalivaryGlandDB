@@ -213,7 +213,7 @@ Releases are automated via GitHub Actions (`release_tag.yml`):
 
 -   Prettier for formatting (`.prettierrc` not in repo, uses defaults)
 -   ESLint with TypeScript and import plugins
--   Config: `.eslintrc.json`
+-   Config: `eslint.config.mjs` (flat config)
 
 ### Testing
 

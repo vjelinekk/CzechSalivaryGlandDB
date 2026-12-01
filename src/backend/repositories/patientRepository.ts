@@ -147,8 +147,7 @@ export const insertPatient = async (
 
                         // 7b. Insert stagings for other editions (stored as JSON)
                         const otherStagingsJson = data.other_stagings_json as
-                            | string
-                            | undefined
+                            string | undefined
                         if (otherStagingsJson) {
                             try {
                                 const otherStagings: PatientStagingEntity[] =

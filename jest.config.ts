@@ -2,6 +2,7 @@ import { Config } from 'jest'
 
 const config: Config = {
     verbose: true,
+    collectCoverageFrom: ['src/frontend/components/**/*.{ts,tsx}'],
     setupFilesAfterEnv: ['<rootDir>/setupTests.ts'],
     testEnvironment: 'jsdom',
     moduleNameMapper: {

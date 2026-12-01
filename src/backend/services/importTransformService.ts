@@ -262,8 +262,7 @@ function mapTnmFields(patient: PatientType): void {
     const pathologicalN = p['n_klasifikace_patologicka'] as string | undefined
     const pathologicalM = p['m_klasifikace_patologicka'] as string | undefined
     const pathologicalStage = p['tnm_klasifikace_patologicka'] as
-        | string
-        | undefined
+        string | undefined
 
     if (clinicalT) p['t_klasifikace_klinicka_id'] = tnm8TToId[clinicalT]
     if (clinicalN) p['n_klasifikace_klinicka_id'] = tnm8NToId[clinicalN]

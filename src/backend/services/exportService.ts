@@ -97,7 +97,7 @@ function buildStagingGroupValues(
 ): (number | string | null)[] {
     if (!staging) return Array(STAGING_GROUP_KEYS.length).fill(null)
     const code = (id: number | null): string | null =>
-        id != null ? tnmValues.get(id)?.code ?? null : null
+        id != null ? (tnmValues.get(id)?.code ?? null) : null
     return [
         staging.id_edition,
         editionName,
@@ -172,7 +172,7 @@ export const exportPatients = async (
         const maxEditions = groupPatients.reduce((max, patient) => {
             const patientId = patient.id as number | undefined
             const count = patientId
-                ? patientStagingsMap.get(patientId)?.length ?? 0
+                ? (patientStagingsMap.get(patientId)?.length ?? 0)
                 : 0
             return Math.max(max, count)
         }, 0)
@@ -233,13 +233,13 @@ export const exportPatients = async (
 
             const patientId = patient.id as number | undefined
             const stagings = patientId
-                ? patientStagingsMap.get(patientId) ?? []
+                ? (patientStagingsMap.get(patientId) ?? [])
                 : []
             const stagingValues: (number | string | null)[] = []
             for (let i = 0; i < maxEditions; i++) {
                 const staging = stagings[i] ?? null
                 const editionName = staging
-                    ? editionNameMap.get(staging.id_edition) ?? ''
+                    ? (editionNameMap.get(staging.id_edition) ?? '')
                     : ''
                 stagingValues.push(
                     ...buildStagingGroupValues(staging, editionName, tnmValues)
