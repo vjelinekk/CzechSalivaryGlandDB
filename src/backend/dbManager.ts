@@ -1,16 +1,49 @@
 import sqlite3 from 'sqlite3'
-import path from 'path'
-import { app } from 'electron'
 
-const getDBPath = (filename: string): string => {
-    let base = app.getAppPath()
-    if (app.isPackaged) {
-        base = base.replace(`${path.sep}app.asar`, '')
+let openedDb: sqlite3.Database | null = null
+
+export const getDb = (): sqlite3.Database => {
+    if (!openedDb) {
+        throw new Error('Database is not open. Call openDb() first.')
     }
-    return path.resolve(base, `${filename}.sqlite`)
+    return openedDb
 }
 
-const db = new sqlite3.Database(getDBPath('db'))
+export const openDb = (dbPath: string): Promise<void> => {
+    if (openedDb) {
+        return Promise.reject(new Error('Database is already open.'))
+    }
+    return new Promise((resolve, reject) => {
+        const database = new sqlite3.Database(dbPath, (err) => {
+            if (err) {
+                reject(err)
+                return
+            }
+            openedDb = database
+            initSchema().then(resolve)
+        })
+    })
+}
+
+export const closeDb = (): Promise<void> => {
+    const database = openedDb
+    openedDb = null
+    if (!database) {
+        return Promise.resolve()
+    }
+    return new Promise((resolve, reject) => {
+        database.close((err) => (err ? reject(err) : resolve()))
+    })
+}
+
+// Resolves the database on every access, for modules that use it directly.
+export const db = new Proxy({} as sqlite3.Database, {
+    get: (_target, property) => {
+        const database = getDb()
+        const value = Reflect.get(database, property, database)
+        return typeof value === 'function' ? value.bind(database) : value
+    },
+})
 
 const schemaQueries = [
     // 1. Independent Lookups & Config
@@ -377,6 +410,7 @@ const seedTnmData = () => {
         (112, 2, 104, 107, 108, 113, 10)`,
     ]
 
+    const db = getDb()
     tnmQueries.forEach((query) => {
         db.run(query, (err) => {
             if (err) {
@@ -479,6 +513,7 @@ const seedLookups = () => {
         (26, 16, 'subtype-not-specified')`,
     ]
 
+    const db = getDb()
     queries.forEach((query) => {
         db.run(query, (err) => {
             if (err) {
@@ -489,7 +524,8 @@ const seedLookups = () => {
     })
 }
 
-export const initSchema = () => {
+export const initSchema = (): Promise<void> => {
+    const db = getDb()
     db.serialize(() => {
         // Enforce Foreign Keys
         db.run('PRAGMA foreign_keys = ON')
@@ -527,9 +563,15 @@ export const initSchema = () => {
             )
         }
     })
+
+    // Serialized calls run in order, so this one completes after the schema.
+    return new Promise((resolve) => {
+        db.serialize(() => db.get('SELECT 1', () => resolve()))
+    })
 }
 
 const generateMockPatients = (count: number) => {
+    const db = getDb()
     const locations = ['parotid', 'submandibular', 'sublingual']
     const genders = ['male', 'female']
     const therapyTypes = [
@@ -666,7 +708,3 @@ const generateMockPatients = (count: number) => {
         console.log('Successfully generated 100 mock patients.')
     })
 }
-
-initSchema()
-
-export default db

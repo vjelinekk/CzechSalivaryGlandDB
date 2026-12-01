@@ -13,7 +13,8 @@ process.on('uncaughtException', (err) => {
     )
 })
 
-import './backend/dbManager'
+import { openDb } from './backend/dbManager'
+import { getDbPath } from './backend/dbPath'
 import './ipc/ipcHandles'
 import {
     initBundledModels,
@@ -60,7 +61,12 @@ const createWindow = (): void => {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
-app.on('ready', () => {
+app.on('ready', async () => {
+    try {
+        await openDb(getDbPath())
+    } catch (err) {
+        dialog.showErrorBox('Failed to open the database', String(err))
+    }
     createWindow()
     spawnSidecar()
     initBundledModels().then(() => syncModelsToDatabase())

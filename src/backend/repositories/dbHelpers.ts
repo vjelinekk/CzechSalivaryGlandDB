@@ -1,11 +1,11 @@
-import db from '../dbManager'
+import { getDb } from '../dbManager'
 
 export const runQuery = <T>(
     query: string,
     params: unknown[] = []
 ): Promise<T | undefined> => {
     return new Promise((resolve, reject) => {
-        db.get(query, params, (err, row) => {
+        getDb().get(query, params, (err, row) => {
             if (err) reject(err)
             else resolve(row as T | undefined)
         })
@@ -17,7 +17,7 @@ export const runQueryAll = <T>(
     params: unknown[] = []
 ): Promise<T[]> => {
     return new Promise((resolve, reject) => {
-        db.all(query, params, (err, rows) => {
+        getDb().all(query, params, (err, rows) => {
             if (err) reject(err)
             else resolve(rows as T[])
         })
@@ -37,7 +37,7 @@ export const runInsert = (
 
         const query = `INSERT INTO ${tableName} (${columns.join(', ')}) VALUES (${placeholders})`
 
-        db.run(query, values, function (err) {
+        getDb().run(query, values, function (err) {
             if (err) reject(err)
             else resolve(this.lastID)
         })
@@ -59,7 +59,7 @@ export const runUpdate = (
 
         const query = `UPDATE ${tableName} SET ${setClause} WHERE ${idColumn} = ?`
 
-        db.run(query, [...values, id], function (err) {
+        getDb().run(query, [...values, id], function (err) {
             if (err) reject(err)
             else resolve(this.changes)
         })
@@ -73,7 +73,7 @@ export const runDelete = (
 ): Promise<void> => {
     return new Promise((resolve, reject) => {
         const query = `DELETE FROM ${tableName} WHERE ${idColumn} = ?`
-        db.run(query, [id], (err) => {
+        getDb().run(query, [id], (err) => {
             if (err) reject(err)
             else resolve()
         })
@@ -90,7 +90,7 @@ export const runDeleteWhere = (
             .join(' AND ')
         const values = conditions.map((c) => c.value)
         const query = `DELETE FROM ${tableName} WHERE ${whereClause}`
-        db.run(query, values, (err) => {
+        getDb().run(query, values, (err) => {
             if (err) reject(err)
             else resolve()
         })

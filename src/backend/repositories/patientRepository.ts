@@ -1,5 +1,5 @@
 import { TableNames, FormType } from '../constants'
-import db from '../dbManager'
+import { getDb } from '../dbManager'
 import {
     encryptPatientData,
     decryptPatientData,
@@ -48,6 +48,7 @@ export const insertPatient = async (
         const encryptedData = encryptPatientData(data)
         const mapped = PatientMapper.toPersistence(encryptedData, editionId)
 
+        const db = getDb()
         return new Promise((resolve, reject) => {
             db.serialize(() => {
                 db.run('BEGIN TRANSACTION')
@@ -211,6 +212,7 @@ export const updatePatient = async (
         const encryptedData = encryptPatientData(data)
         const mapped = PatientMapper.toPersistence(encryptedData, editionId)
 
+        const db = getDb()
         return new Promise((resolve, reject) => {
             db.serialize(() => {
                 db.run('BEGIN TRANSACTION')
