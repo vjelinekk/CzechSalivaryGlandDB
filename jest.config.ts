@@ -1,6 +1,7 @@
 import { Config } from 'jest'
 
 const backendTests = '<rootDir>/__tests__/backend/'
+const fixtures = '<rootDir>/__tests__/fixtures/'
 
 const config: Config = {
     verbose: true,
@@ -12,7 +13,7 @@ const config: Config = {
         {
             displayName: 'frontend',
             testEnvironment: 'jsdom',
-            testPathIgnorePatterns: ['/node_modules/', backendTests],
+            testPathIgnorePatterns: ['/node_modules/', backendTests, fixtures],
             setupFilesAfterEnv: ['<rootDir>/setupTests.ts'],
             moduleNameMapper: {
                 '\\.(css|less|scss|sass)$': 'identity-obj-proxy',

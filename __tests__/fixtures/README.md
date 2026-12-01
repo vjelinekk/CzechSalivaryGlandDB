@@ -19,3 +19,12 @@ whose database code is identical to v3.0.9.
 -   Study 1 (`Synthetic study`, special) contains patients 1, 4 and 6.
 
 The fixture represents an old database, so do not regenerate it with newer code.
+
+## `syntheticPatients.ts`
+
+Patients that backend tests save through the repository functions.
+
+-   `fullPatient()`: a patient of a given form type with every field filled in.
+-   `STATISTICS_DATASET`: twelve patients and two studies for the statistics
+    tests. Expected results in `statistics.test.ts` are counted by hand from
+    this dataset, so update them when you change it.

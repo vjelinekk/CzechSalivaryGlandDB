@@ -1,6 +1,7 @@
 // Reads a database file through node:sqlite, independently of the driver
 // the application uses, so the tests survive a driver swap unchanged.
 import { DatabaseSync } from 'node:sqlite'
+import { omit } from './objects'
 
 type Row = Record<string, unknown>
 
@@ -74,6 +75,49 @@ export const describeSchema = (dbPath: string) =>
             ),
         }
     })
+
+const PATIENT_REFERENCE = /^id_(malignant_)?patient$/
+
+const sortRows = (rows: Row[]): Row[] =>
+    rows
+        .map((row) => JSON.stringify(row))
+        .sort()
+        .map((row) => JSON.parse(row))
+
+// Rows of one patient in every table, keyed by table name. Surrogate ids of
+// child rows are left out and rows are sorted, because the repository
+// inserts child rows concurrently.
+export const dumpPatientRows = (
+    dbPath: string,
+    patientId: number
+): Record<string, Row[]> =>
+    readDb(dbPath, (db) =>
+        Object.fromEntries(
+            tableNames(db).flatMap((table) => {
+                if (table === 'patient') {
+                    return [
+                        [
+                            table,
+                            queryAll(
+                                db,
+                                `SELECT * FROM patient WHERE id = ${patientId}`
+                            ),
+                        ],
+                    ]
+                }
+                const columns = queryAll(db, `PRAGMA table_info("${table}")`)
+                const reference = columns.find((column) =>
+                    PATIENT_REFERENCE.test(String(column.name))
+                )
+                if (!reference) return []
+                const rows = queryAll(
+                    db,
+                    `SELECT * FROM "${table}" WHERE "${reference.name}" = ${patientId}`
+                ).map((row) => omit(row, 'id'))
+                return [[table, sortRows(rows)]]
+            })
+        )
+    )
 
 export const dumpContents = (dbPath: string): Record<string, Row[]> =>
     readDb(dbPath, (db) =>
