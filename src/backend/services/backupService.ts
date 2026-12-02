@@ -1,15 +1,7 @@
-import { app, dialog } from 'electron'
-import path from 'path'
+import { dialog } from 'electron'
 import fs from 'fs'
 import { initSchema } from '../dbManager'
-
-const getDbPath = (): string => {
-    let base = app.getAppPath()
-    if (app.isPackaged) {
-        base = base.replace(`${path.sep}app.asar`, '')
-    }
-    return path.resolve(base, 'db.sqlite')
-}
+import { getDbPath } from '../dbPath'
 
 export const createBackup = async (): Promise<void> => {
     const result = await dialog.showSaveDialog({

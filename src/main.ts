@@ -1,10 +1,19 @@
 import { app, BrowserWindow, dialog, Menu } from 'electron'
 
+const isDbSmokeCheck = process.argv.includes('--smoke-db')
+
 // Suppress EPIPE errors that originate from killing the ML engine child process while
 // its stdin pipe is still being drained. These are expected and harmless — the process
 // has already been cancelled. All other uncaught exceptions still show the error dialog.
 process.on('uncaughtException', (err) => {
     if ((err as NodeJS.ErrnoException).code === 'EPIPE') return
+
+    // A modal dialog would hang the headless CI run, e.g. when the SQLite driver fails to load.
+    if (isDbSmokeCheck) {
+        console.error(err)
+        app.exit(1)
+        return
+    }
 
     const message = err.stack || err.message
     dialog.showErrorBox(
@@ -13,7 +22,9 @@ process.on('uncaughtException', (err) => {
     )
 })
 
-import './backend/dbManager'
+import { openDb } from './backend/dbManager'
+import { getDbPath } from './backend/dbPath'
+import { runDbSmokeCheck } from './backend/smokeDb'
 import './ipc/ipcHandles'
 import {
     initBundledModels,
@@ -60,7 +71,16 @@ const createWindow = (): void => {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
-app.on('ready', () => {
+app.on('ready', async () => {
+    if (isDbSmokeCheck) {
+        app.exit(await runDbSmokeCheck(console.log))
+        return
+    }
+    try {
+        await openDb(getDbPath())
+    } catch (err) {
+        dialog.showErrorBox('Failed to open the database', String(err))
+    }
     createWindow()
     spawnSidecar()
     initBundledModels().then(() => syncModelsToDatabase())
@@ -80,6 +100,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('activate', () => {
+    if (isDbSmokeCheck) return
     // On OS X it's common to re-create a window in the app when the
     // dock icon is clicked and there are no other windows open.
     if (BrowserWindow.getAllWindows().length === 0) {

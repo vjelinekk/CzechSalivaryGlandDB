@@ -1,4 +1,4 @@
-import db from '../dbManager'
+import { db } from '../dbManager'
 import { runQuery, runQueryAll, runInsert, runDelete } from './dbHelpers'
 import { MLModelEntity } from '../db-entities/MLModelEntity'
 import { MLPredictionEntity } from '../db-entities/MLPredictionEntity'

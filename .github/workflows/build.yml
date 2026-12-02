@@ -44,3 +44,13 @@ jobs:
                   mv python-ml-engine/dist/ml_engine.exe ml_engine/
             - run: npm install
             - run: npm run make
+            - name: Smoke-check database in packaged app
+              shell: bash
+              timeout-minutes: 5
+              run: |
+                  case "$RUNNER_OS" in
+                      Windows) ./out/csgdb-win32-x64/csgdb.exe --smoke-db ;;
+                      Linux) xvfb-run --auto-servernum ./out/csgdb-linux-x64/csgdb --smoke-db --no-sandbox ;;
+                      macOS) ./out/csgdb-darwin-*/csgdb.app/Contents/MacOS/csgdb --smoke-db ;;
+                      *) echo "Unsupported runner: $RUNNER_OS"; exit 1 ;;
+                  esac
