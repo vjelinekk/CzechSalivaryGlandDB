@@ -13,6 +13,8 @@
     "kaplan-meier": "Kaplan-Meier",
     "import-data": "Import data",
     "backup-database": "Backup database",
+    "backup-failed": "The backup could not be created",
+    "backup-failed-message": "The backup was not saved. Check that there is enough disk space and that no other program is using the selected file, then try again with a different name or location.",
     "language": "Language",
     "restore-database": "Restore database",
     "database-restore-warning": "The database will be restored from a backup. This process will erase all current data and replace it with the backup. Do you really want to continue?",

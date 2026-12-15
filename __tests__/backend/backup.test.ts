@@ -98,6 +98,13 @@ describe('creating a backup', () => {
         expect(dumpContents(backupPath)).toEqual(dumpContents(dbPath))
         expect(describeSchema(backupPath)).toEqual(describeSchema(dbPath))
     })
+
+    test('fails when the file to overwrite is not a database', async () => {
+        const file = path.join(workDir, 'text.sqlite')
+        fs.writeFileSync(file, 'not a database '.repeat(1000))
+
+        await expect(backUpTo(file)).rejects.toThrow('not a database')
+    })
 })
 
 // SQLite keeps its page cache while bytes 24–39 of the file header (the

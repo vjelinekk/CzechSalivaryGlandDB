@@ -16,6 +16,8 @@
     "kaplan-meier": "Kaplan-Meier",
     "import-data": "Importovať údaje",
     "backup-database": "Zálohovať databázu",
+    "backup-failed": "Zálohu sa nepodarilo vytvoriť",
+    "backup-failed-message": "Záloha nebola uložená. Skontrolujte, či je na disku dosť miesta a či vybraný súbor nepoužíva iný program, a skúste to znova s iným názvom alebo umiestnením.",
     "language": "Jazyk",
     "restore-database": "Obnoviť databázu",
     "database-restore-warning": "Databáza bude obnovená zo zálohy. Tento proces vymaže všetky údaje v databáze a nahradí ich údajmi zo zálohy. Skutočne chcete pokračovať?",

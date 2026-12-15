@@ -32,6 +32,7 @@ import { Language } from '@mui/icons-material'
 import { ImportContext } from './import-context'
 import { useTranslation } from 'react-i18next'
 import { appTranslationKeys } from '../translations'
+import MessageDialog from './message-dialog'
 import RestoreBackupDialog from './restore-backup-dialog'
 
 // Define drawer widths for open and closed states
@@ -89,8 +90,15 @@ const Menu: React.FC<MenuProps> = ({
         setImported(true)
     }
 
+    const [backupFailed, setBackupFailed] = useState(false)
+
     const handleBackUpButtonClick = async () => {
-        await window.backUp.backUp()
+        try {
+            await window.backUp.backUp()
+        } catch (err) {
+            console.error(err)
+            setBackupFailed(true)
+        }
     }
 
     const [openLoadBackUpDialog, setOpenLoadBackUpDialog] =
@@ -629,6 +637,13 @@ const Menu: React.FC<MenuProps> = ({
                             />
                         </ListItemButton>
                     </Tooltip>
+                    {backupFailed && (
+                        <MessageDialog
+                            title={appTranslationKeys.backupFailed}
+                            message={appTranslationKeys.backupFailedMessage}
+                            onConfirm={() => setBackupFailed(false)}
+                        />
+                    )}
                     <RestoreBackupDialog
                         open={openLoadBackUpDialog}
                         onClose={() => setOpenLoadBackUpDialog(false)}

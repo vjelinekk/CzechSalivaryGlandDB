@@ -319,6 +319,8 @@ export enum appTranslationKeys {
     kaplanMeier = 'kaplan-meier',
     importData = 'import-data',
     backupDatabase = 'backup-database',
+    backupFailed = 'backup-failed',
+    backupFailedMessage = 'backup-failed-message',
     language = 'language',
     restoreDatabase = 'restore-database',
     databaseRestoreWarning = 'database-restore-warning',

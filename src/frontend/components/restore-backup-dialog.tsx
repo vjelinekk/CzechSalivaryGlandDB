@@ -1,15 +1,7 @@
-import {
-    Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogContentText,
-    DialogTitle,
-} from '@mui/material'
 import React, { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { RestoreRejectionReason } from '../../ipc/dtos/RestoreBackupResultDto'
 import { appTranslationKeys } from '../translations'
+import MessageDialog from './message-dialog'
 
 const rejectionMessages: Record<RestoreRejectionReason, appTranslationKeys> = {
     corrupted: appTranslationKeys.databaseRestoreCorrupted,
@@ -25,7 +17,6 @@ const RestoreBackupDialog: React.FC<RestoreBackupDialogProps> = ({
     open,
     onClose,
 }) => {
-    const { t } = useTranslation()
     const [errorMessage, setErrorMessage] = useState<appTranslationKeys | null>(
         null
     )
@@ -47,35 +38,19 @@ const RestoreBackupDialog: React.FC<RestoreBackupDialogProps> = ({
 
     return (
         <>
-            <Dialog open={open}>
-                <DialogTitle>
-                    {t(appTranslationKeys.databaseRestore)}
-                </DialogTitle>
-                <DialogContent>
-                    <DialogContentText>
-                        {t(appTranslationKeys.databaseRestoreWarning)}
-                    </DialogContentText>
-                </DialogContent>
-                <DialogActions>
-                    <Button onClick={handleConfirm}>
-                        {t(appTranslationKeys.understand)}
-                    </Button>
-                </DialogActions>
-            </Dialog>
+            {open && (
+                <MessageDialog
+                    title={appTranslationKeys.databaseRestore}
+                    message={appTranslationKeys.databaseRestoreWarning}
+                    onConfirm={handleConfirm}
+                />
+            )}
             {errorMessage && (
-                <Dialog open>
-                    <DialogTitle>
-                        {t(appTranslationKeys.databaseRestoreRejected)}
-                    </DialogTitle>
-                    <DialogContent>
-                        <DialogContentText>{t(errorMessage)}</DialogContentText>
-                    </DialogContent>
-                    <DialogActions>
-                        <Button onClick={() => setErrorMessage(null)}>
-                            {t(appTranslationKeys.understand)}
-                        </Button>
-                    </DialogActions>
-                </Dialog>
+                <MessageDialog
+                    title={appTranslationKeys.databaseRestoreRejected}
+                    message={errorMessage}
+                    onConfirm={() => setErrorMessage(null)}
+                />
             )}
         </>
     )
