@@ -59,9 +59,10 @@ export const getTnmValueById = async (
     return row ?? null
 }
 
-export const getTnmValuesByIds = async (
+// Synchronous, so that it can run inside a transaction.
+export const loadTnmValuesByIds = (
     ids: number[]
-): Promise<Map<number, TnmValueDefinitionEntity>> => {
+): Map<number, TnmValueDefinitionEntity> => {
     const validIds = ids.filter((id) => id != null)
     if (validIds.length === 0) return new Map()
 
@@ -78,6 +79,10 @@ export const getTnmValuesByIds = async (
     }
     return map
 }
+
+export const getTnmValuesByIds = async (
+    ids: number[]
+): Promise<Map<number, TnmValueDefinitionEntity>> => loadTnmValuesByIds(ids)
 
 export const getStageRulesByEdition = async (
     editionId: number

@@ -24,6 +24,23 @@ afterEach(async () => {
     fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
+// Databases from v3.0.9 and older do not have these indexes yet.
+const ADDED_INDEXES = ['idx_attachment_patient', 'idx_patient_staging_patient']
+
+const isAdded = ({ name }: { name?: unknown }) =>
+    ADDED_INDEXES.includes(name as string)
+
+const withoutAddedIndexes = (schema: ReturnType<typeof describeSchema>) => ({
+    ...schema,
+    objects: schema.objects.filter((object) => !isAdded(object)),
+    indexes: Object.fromEntries(
+        Object.entries(schema.indexes).map(([table, indexes]) => [
+            table,
+            indexes.filter((index) => !isAdded(index)),
+        ])
+    ),
+})
+
 const snapshotDatabase = (file: string) => ({
     schema: describeSchema(file),
     contents: dumpContents(file),
@@ -45,7 +62,9 @@ describe('initSchema', () => {
     test('builds the same schema as the bundled db.sqlite', async () => {
         await openDb(dbPath)
 
-        expect(describeSchema(dbPath)).toEqual(describeSchema(BUNDLED_DB))
+        expect(withoutAddedIndexes(describeSchema(dbPath))).toEqual(
+            withoutAddedIndexes(describeSchema(BUNDLED_DB))
+        )
     })
 
     test('changes nothing when run again', async () => {
@@ -64,7 +83,11 @@ describe('initSchema', () => {
         await openDb(dbPath)
 
         const after = snapshotDatabase(dbPath)
-        expect(after).toEqual(before)
+        expect(after.contents).toEqual(before.contents)
+        expect(withoutAddedIndexes(after.schema)).toEqual(before.schema)
+        expect(
+            after.schema.objects.filter(isAdded).map((index) => index.name)
+        ).toEqual(ADDED_INDEXES)
         expect(after.contents.patient).toHaveLength(6)
         expect(after.contents.password).toHaveLength(1)
         expect(after.contents.is_in_study).toHaveLength(3)

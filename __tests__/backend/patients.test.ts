@@ -1,7 +1,9 @@
+import { DatabaseSync } from 'node:sqlite'
 import { FormType } from '../../src/backend/constants'
 import { setEncryptionKey } from '../../src/backend/utils/encryption'
 import {
     deletePatientWithStudies,
+    getAllPatients,
     getPatient,
     savePatient,
     savePatientWithStudies,
@@ -208,6 +210,28 @@ describe('saving and loading a patient', () => {
         expect((await getPatient(id)).okraj_resekce_histopatologie).toBe(
             expected
         )
+    })
+
+    test('a patient that fails to load does not hide the others', async () => {
+        const first = await savePatient(fullPatient(FormType.parotidMalignant))
+        const broken = await savePatient(fullPatient(FormType.parotidBenign))
+        const last = await savePatient(fullPatient(FormType.parotidMalignant))
+        // Saved names always contain ":", decrypting this one fails.
+        const db = new DatabaseSync(dbPath)
+        db.prepare('UPDATE patient SET name = ? WHERE id = ?').run(
+            'Broken',
+            broken
+        )
+        db.close()
+        const consoleError = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined)
+
+        const loaded = await getAllPatients()
+
+        expect(loaded.map((patient) => patient.id)).toEqual([first, last])
+        expect(consoleError).toHaveBeenCalledTimes(1)
+        consoleError.mockRestore()
     })
 
     test('loads ids and numeric values as numbers', async () => {

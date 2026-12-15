@@ -4,7 +4,7 @@ import {
     decryptPatientData,
 } from '../utils/patientEncryption'
 import { PatientMapper } from '../mappers/PatientMapper'
-import { getActiveEdition, getTnmValuesByIds } from './tnmRepository'
+import { getActiveEdition, loadTnmValuesByIds } from './tnmRepository'
 import { TnmValueDefinitionEntity } from '../db-entities/TnmValueDefinitionEntity'
 import { PatientDto } from '../../ipc/dtos/PatientDto'
 import { PatientEntity } from '../db-entities/PatientEntity'
@@ -199,7 +199,8 @@ export const savePatient = async (data: PatientDto): Promise<number | null> => {
     }
 }
 
-export const getPatient = async (id: number): Promise<PatientDto | null> => {
+// Synchronous, so that it can run inside a transaction.
+const loadPatient = (id: number): PatientDto | null => {
     try {
         // Get base patient
         const patient = runQuery<PatientEntity>(
@@ -261,7 +262,7 @@ export const getPatient = async (id: number): Promise<PatientDto | null> => {
                 staging.pathological_grade_id,
             ].filter((id): id is number => id != null)
             if (ids.length > 0) {
-                tnmValues = await getTnmValuesByIds(ids)
+                tnmValues = loadTnmValuesByIds(ids)
             }
         }
 
@@ -288,6 +289,9 @@ export const getPatient = async (id: number): Promise<PatientDto | null> => {
     }
 }
 
+export const getPatient = async (id: number): Promise<PatientDto | null> =>
+    loadPatient(id)
+
 export const deletePatient = async (data: PatientDto): Promise<boolean> => {
     try {
         const patientId = data.id as number
@@ -300,11 +304,12 @@ export const deletePatient = async (data: PatientDto): Promise<boolean> => {
     }
 }
 
-const fetchFullPatients = async (ids: number[]): Promise<PatientDto[]> => {
-    const promises = ids.map((id) => getPatient(id))
-    const results = await Promise.all(promises)
-    return results.filter((p): p is PatientDto => p !== null)
-}
+// Outside a transaction SQLite locks the file again for every query, which
+// makes long lists several times slower.
+const fetchFullPatients = (ids: number[]): PatientDto[] =>
+    withTransaction(() =>
+        ids.map(loadPatient).filter((p): p is PatientDto => p !== null)
+    )
 
 // =============================================
 // Query Operations
@@ -495,7 +500,7 @@ export const getPlannedPatientsBetweenDates = async (
         ])
 
         const ids = patients.map((p) => p.id)
-        const fullPatients = await fetchFullPatients(ids)
+        const fullPatients = fetchFullPatients(ids)
 
         // Group by date
         const plannedPatientsMap: PlannedPatientsMapDto = {}

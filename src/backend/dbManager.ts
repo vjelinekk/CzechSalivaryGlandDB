@@ -1,15 +1,27 @@
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync, StatementSync } from 'node:sqlite'
 
 // How long a query waits for a lock held by another program.
 const BUSY_TIMEOUT_MS = 1000
 
 let openedDb: DatabaseSync | null = null
 
+// Prepared statements of the open database, keyed by the SQL text.
+const statements = new Map<string, StatementSync>()
+
 export const getDb = (): DatabaseSync => {
     if (!openedDb) {
         throw new Error('Database is not open. Call openDb() first.')
     }
     return openedDb
+}
+
+export const prepareStatement = (query: string): StatementSync => {
+    let statement = statements.get(query)
+    if (!statement) {
+        statement = getDb().prepare(query)
+        statements.set(query, statement)
+    }
+    return statement
 }
 
 export const openDb = async (dbPath: string): Promise<void> => {
@@ -23,6 +35,7 @@ export const openDb = async (dbPath: string): Promise<void> => {
 export const closeDb = async (): Promise<void> => {
     const database = openedDb
     openedDb = null
+    statements.clear()
     database?.close()
 }
 
@@ -140,6 +153,8 @@ const schemaQueries = [
         file_path TEXT,
         FOREIGN KEY (id_patient) REFERENCES patient(id) ON DELETE CASCADE
     )`,
+    `CREATE INDEX IF NOT EXISTS idx_attachment_patient
+     ON attachment (id_patient)`,
     `CREATE TABLE IF NOT EXISTS patient_staging (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         id_patient INTEGER NOT NULL,
@@ -163,6 +178,8 @@ const schemaQueries = [
         FOREIGN KEY (pathological_m_id) REFERENCES tnm_value_definition(id),
         FOREIGN KEY (pathological_grade_id) REFERENCES tnm_value_definition(id)
     )`,
+    `CREATE INDEX IF NOT EXISTS idx_patient_staging_patient
+     ON patient_staging (id_patient)`,
 
     // 5. Histology & Biopsy Results
     `CREATE TABLE IF NOT EXISTS biopsy_result (

@@ -1,5 +1,5 @@
-import type { SQLInputValue, StatementSync } from 'node:sqlite'
-import { getDb } from '../dbManager'
+import type { SQLInputValue } from 'node:sqlite'
+import { getDb, prepareStatement } from '../dbManager'
 
 // node:sqlite binds every number as a float, which a TEXT column would store
 // as "1.0", and rejects undefined and objects (e.g. formatted XLSX cells).
@@ -10,18 +10,16 @@ const toSqlValue = (value: unknown): SQLInputValue => {
     return value as SQLInputValue
 }
 
-const prepare = (query: string): StatementSync => getDb().prepare(query)
-
 export const runQuery = <T>(
     query: string,
     params: unknown[] = []
-): T | undefined => prepare(query).get(...params.map(toSqlValue)) as T
+): T | undefined => prepareStatement(query).get(...params.map(toSqlValue)) as T
 
 export const runQueryAll = <T>(query: string, params: unknown[] = []): T[] =>
-    prepare(query).all(...params.map(toSqlValue)) as T[]
+    prepareStatement(query).all(...params.map(toSqlValue)) as T[]
 
 export const runWrite = (query: string, params: unknown[] = []): number =>
-    Number(prepare(query).run(...params.map(toSqlValue)).changes)
+    Number(prepareStatement(query).run(...params.map(toSqlValue)).changes)
 
 export const runInsert = (
     tableName: string,
@@ -33,7 +31,7 @@ export const runInsert = (
 
     const query = `INSERT INTO ${tableName} (${columns.join(', ')}) VALUES (${placeholders})`
 
-    return Number(prepare(query).run(...values).lastInsertRowid)
+    return Number(prepareStatement(query).run(...values).lastInsertRowid)
 }
 
 export const runUpdate = (
