@@ -99,7 +99,7 @@ const lockBriefly = async (file: string) => {
     const worker = new Worker(
         `const { DatabaseSync } = require('node:sqlite')
         const { parentPort, workerData } = require('worker_threads')
-        const db = new DatabaseSync(workerData)
+        const db = new DatabaseSync(workerData, { timeout: 1000 })
         db.exec('BEGIN IMMEDIATE')
         parentPort.postMessage('locked')
         setTimeout(() => {
