@@ -128,3 +128,9 @@ export const dumpContents = (dbPath: string): Record<string, Row[]> =>
             ])
         )
     )
+
+export const checkIntegrity = (dbPath: string): unknown =>
+    readDb(
+        dbPath,
+        (db) => queryAll(db, 'PRAGMA integrity_check')[0].integrity_check
+    )

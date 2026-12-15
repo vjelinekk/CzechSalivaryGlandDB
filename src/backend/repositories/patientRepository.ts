@@ -1,11 +1,10 @@
 import { TableNames, FormType } from '../constants'
-import { getDb } from '../dbManager'
 import {
     encryptPatientData,
     decryptPatientData,
 } from '../utils/patientEncryption'
 import { PatientMapper } from '../mappers/PatientMapper'
-import { getActiveEdition, getTnmValuesByIds } from './tnmRepository'
+import { getActiveEdition, loadTnmValuesByIds } from './tnmRepository'
 import { TnmValueDefinitionEntity } from '../db-entities/TnmValueDefinitionEntity'
 import { PatientDto } from '../../ipc/dtos/PatientDto'
 import { PatientEntity } from '../db-entities/PatientEntity'
@@ -33,369 +32,154 @@ import {
     runInsert,
     runUpdate,
     runDelete,
+    runDeleteWhere,
+    withTransaction,
 } from './dbHelpers'
 
 // =============================================
 // CRUD Operations
 // =============================================
 
-export const insertPatient = async (
+type MappedPatient = ReturnType<typeof PatientMapper.toPersistence>
+
+// Maps and encrypts the patient before the transaction, which must not await.
+// Returns null when the data cannot be mapped or encrypted.
+const preparePatient = async (
     data: PatientDto
-): Promise<number | null> => {
+): Promise<MappedPatient | null> => {
     try {
         const activeEdition = await getActiveEdition()
         const editionId = (data.id_edition as number) ?? activeEdition?.id ?? 1
-        const encryptedData = encryptPatientData(data)
-        const mapped = PatientMapper.toPersistence(encryptedData, editionId)
-
-        const db = getDb()
-        return new Promise((resolve, reject) => {
-            db.serialize(() => {
-                db.run('BEGIN TRANSACTION')
-
-                // 1. Insert base patient
-                runInsert(TableNames.patient, { ...mapped.base })
-                    .then((patientId) => {
-                        // Phase A: insert malignant/benign first — subsequent tables
-                        // (malignant_parotid_specific, malignant_submandibular_specific)
-                        // have FK constraints that reference these rows.
-                        const phase1: Promise<unknown>[] = []
-
-                        // 2. Insert malignant-specific
-                        if (mapped.malignant) {
-                            phase1.push(
-                                runInsert(TableNames.malignantPatient, {
-                                    ...mapped.malignant,
-                                    id_patient: patientId,
-                                })
-                            )
-                        }
-
-                        // 3. Insert benign-specific
-                        if (mapped.benign) {
-                            phase1.push(
-                                runInsert(TableNames.benignPatient, {
-                                    ...mapped.benign,
-                                    id_patient: patientId,
-                                })
-                            )
-                        }
-
-                        return Promise.all(phase1).then(() => patientId)
-                    })
-                    .then((patientId) => {
-                        // Phase B: insert everything that depends on malignant/benign rows
-                        const phase2: Promise<unknown>[] = []
-
-                        // 4. Insert location-specific (parotid/submandibular)
-                        if (mapped.malignantParotid) {
-                            phase2.push(
-                                runInsert(TableNames.malignantParotidSpecific, {
-                                    ...mapped.malignantParotid,
-                                    id_malignant_patient: patientId,
-                                })
-                            )
-                        }
-                        if (mapped.malignantSubmandibular) {
-                            phase2.push(
-                                runInsert(
-                                    TableNames.malignantSubmandibularSpecific,
-                                    {
-                                        ...mapped.malignantSubmandibular,
-                                        id_malignant_patient: patientId,
-                                    }
-                                )
-                            )
-                        }
-
-                        // 5. Insert biopsy results
-                        if (mapped.coreBiopsyResult) {
-                            phase2.push(
-                                runInsert(TableNames.biopsyResult, {
-                                    ...mapped.coreBiopsyResult,
-                                    id_patient: patientId,
-                                })
-                            )
-                        }
-                        if (mapped.openBiopsyResult) {
-                            phase2.push(
-                                runInsert(TableNames.biopsyResult, {
-                                    ...mapped.openBiopsyResult,
-                                    id_patient: patientId,
-                                })
-                            )
-                        }
-
-                        // 6. Insert histopathology
-                        if (mapped.histopathologyResult) {
-                            phase2.push(
-                                runInsert(TableNames.histopathology, {
-                                    ...mapped.histopathologyResult,
-                                    id_patient: patientId,
-                                })
-                            )
-                        }
-
-                        // 7. Insert staging for current edition
-                        if (mapped.patientStaging) {
-                            phase2.push(
-                                runInsert(TableNames.patientStaging, {
-                                    ...mapped.patientStaging,
-                                    id_patient: patientId,
-                                })
-                            )
-                        }
-
-                        // 7b. Insert stagings for other editions (stored as JSON)
-                        const otherStagingsJson = data.other_stagings_json as
-                            string | undefined
-                        if (otherStagingsJson) {
-                            try {
-                                const otherStagings: PatientStagingEntity[] =
-                                    JSON.parse(otherStagingsJson)
-                                for (const staging of otherStagings) {
-                                    phase2.push(
-                                        runInsert(TableNames.patientStaging, {
-                                            ...staging,
-                                            id_patient: patientId,
-                                        })
-                                    )
-                                }
-                            } catch {
-                                console.error(
-                                    'Failed to parse other_stagings_json'
-                                )
-                            }
-                        }
-
-                        // 8. Insert attachments
-                        for (const attachment of mapped.attachments) {
-                            phase2.push(
-                                runInsert(TableNames.attachment, {
-                                    ...attachment,
-                                    id_patient: patientId,
-                                })
-                            )
-                        }
-
-                        return Promise.all(phase2).then(() => patientId)
-                    })
-                    .then((patientId) => {
-                        db.run('COMMIT', (err) => {
-                            if (err) {
-                                db.run('ROLLBACK')
-                                reject(err)
-                            } else {
-                                resolve(patientId)
-                            }
-                        })
-                    })
-                    .catch((err) => {
-                        db.run('ROLLBACK')
-                        reject(err)
-                    })
-            })
-        })
+        return PatientMapper.toPersistence(encryptPatientData(data), editionId)
     } catch (err) {
-        console.error('Error inserting patient:', err)
+        console.error('Error preparing patient:', err)
         return null
     }
+}
+
+const parseOtherStagings = (data: PatientDto): PatientStagingEntity[] => {
+    const otherStagingsJson = data.other_stagings_json as string | undefined
+    if (!otherStagingsJson) return []
+    try {
+        return [...JSON.parse(otherStagingsJson)]
+    } catch {
+        console.error('Failed to parse other_stagings_json')
+        return []
+    }
+}
+
+const insertRelatedRows = (mapped: MappedPatient, patientId: number): void => {
+    // The location-specific tables reference malignant_patient, so it goes first.
+    if (mapped.malignant) {
+        runInsert(TableNames.malignantPatient, {
+            ...mapped.malignant,
+            id_patient: patientId,
+        })
+    }
+    if (mapped.malignantParotid) {
+        runInsert(TableNames.malignantParotidSpecific, {
+            ...mapped.malignantParotid,
+            id_malignant_patient: patientId,
+        })
+    }
+    if (mapped.malignantSubmandibular) {
+        runInsert(TableNames.malignantSubmandibularSpecific, {
+            ...mapped.malignantSubmandibular,
+            id_malignant_patient: patientId,
+        })
+    }
+    if (mapped.benign) {
+        runInsert(TableNames.benignPatient, {
+            ...mapped.benign,
+            id_patient: patientId,
+        })
+    }
+    if (mapped.coreBiopsyResult) {
+        runInsert(TableNames.biopsyResult, {
+            ...mapped.coreBiopsyResult,
+            id_patient: patientId,
+        })
+    }
+    if (mapped.openBiopsyResult) {
+        runInsert(TableNames.biopsyResult, {
+            ...mapped.openBiopsyResult,
+            id_patient: patientId,
+        })
+    }
+    if (mapped.histopathologyResult) {
+        runInsert(TableNames.histopathology, {
+            ...mapped.histopathologyResult,
+            id_patient: patientId,
+        })
+    }
+    if (mapped.patientStaging) {
+        runInsert(TableNames.patientStaging, {
+            ...mapped.patientStaging,
+            id_patient: patientId,
+        })
+    }
+    for (const attachment of mapped.attachments) {
+        runInsert(TableNames.attachment, {
+            ...attachment,
+            id_patient: patientId,
+        })
+    }
+}
+
+// Deletes the rows that insertRelatedRows() is about to replace.
+const deleteReplacedRows = (mapped: MappedPatient, patientId: number): void => {
+    if (mapped.malignant) {
+        // Cascades to the location-specific rows.
+        runDelete(TableNames.malignantPatient, patientId, 'id_patient')
+    }
+    if (mapped.benign) {
+        runDelete(TableNames.benignPatient, patientId, 'id_patient')
+    }
+    runDelete(TableNames.biopsyResult, patientId, 'id_patient')
+    runDelete(TableNames.histopathology, patientId, 'id_patient')
+    if (mapped.patientStaging) {
+        // Stagings of other TNM editions are kept.
+        runDeleteWhere(TableNames.patientStaging, [
+            { column: 'id_patient', value: patientId },
+            { column: 'id_edition', value: mapped.patientStaging.id_edition },
+        ])
+    }
+    runDelete(TableNames.attachment, patientId, 'id_patient')
+}
+
+export const insertPatient = async (
+    data: PatientDto
+): Promise<number | null> => {
+    const mapped = await preparePatient(data)
+    if (!mapped) return null
+    const otherStagings = parseOtherStagings(data)
+
+    return withTransaction(() => {
+        const patientId = runInsert(TableNames.patient, { ...mapped.base })
+        insertRelatedRows(mapped, patientId)
+        for (const staging of otherStagings) {
+            runInsert(TableNames.patientStaging, {
+                ...staging,
+                id_patient: patientId,
+            })
+        }
+        return patientId
+    })
 }
 
 export const updatePatient = async (
     data: PatientDto
 ): Promise<number | null> => {
-    try {
-        const patientId = data.id as number
-        const activeEdition = await getActiveEdition()
-        const editionId = (data.id_edition as number) ?? activeEdition?.id ?? 1
-        const encryptedData = encryptPatientData(data)
-        const mapped = PatientMapper.toPersistence(encryptedData, editionId)
+    const patientId = data.id as number
+    const mapped = await preparePatient(data)
+    if (!mapped) return null
 
-        const db = getDb()
-        return new Promise((resolve, reject) => {
-            db.serialize(() => {
-                db.run('BEGIN TRANSACTION')
-
-                const updatePromises: Promise<unknown>[] = []
-
-                // 1. Update base patient
-                updatePromises.push(
-                    runUpdate(TableNames.patient, patientId, {
-                        ...mapped.base,
-                    })
-                )
-
-                // 2. Upsert malignant-specific (delete + insert pattern for simplicity),
-                // then the location-specific rows, which reference it
-                if (mapped.malignant) {
-                    updatePromises.push(
-                        runDelete(
-                            TableNames.malignantPatient,
-                            patientId,
-                            'id_patient'
-                        )
-                            .then(() =>
-                                runInsert(TableNames.malignantPatient, {
-                                    ...mapped.malignant,
-                                    id_patient: patientId,
-                                })
-                            )
-                            .then(() => {
-                                const locationUpserts: Promise<unknown>[] = []
-                                if (mapped.malignantParotid) {
-                                    locationUpserts.push(
-                                        runDelete(
-                                            TableNames.malignantParotidSpecific,
-                                            patientId,
-                                            'id_malignant_patient'
-                                        ).then(() =>
-                                            runInsert(
-                                                TableNames.malignantParotidSpecific,
-                                                {
-                                                    ...mapped.malignantParotid,
-                                                    id_malignant_patient:
-                                                        patientId,
-                                                }
-                                            )
-                                        )
-                                    )
-                                }
-                                if (mapped.malignantSubmandibular) {
-                                    locationUpserts.push(
-                                        runDelete(
-                                            TableNames.malignantSubmandibularSpecific,
-                                            patientId,
-                                            'id_malignant_patient'
-                                        ).then(() =>
-                                            runInsert(
-                                                TableNames.malignantSubmandibularSpecific,
-                                                {
-                                                    ...mapped.malignantSubmandibular,
-                                                    id_malignant_patient:
-                                                        patientId,
-                                                }
-                                            )
-                                        )
-                                    )
-                                }
-                                return Promise.all(locationUpserts)
-                            })
-                    )
-                }
-
-                // 3. Upsert benign-specific
-                if (mapped.benign) {
-                    updatePromises.push(
-                        runDelete(
-                            TableNames.benignPatient,
-                            patientId,
-                            'id_patient'
-                        ).then(() =>
-                            runInsert(TableNames.benignPatient, {
-                                ...mapped.benign,
-                                id_patient: patientId,
-                            })
-                        )
-                    )
-                }
-
-                // 4. Replace biopsy results
-                updatePromises.push(
-                    runQueryAll(
-                        `DELETE FROM ${TableNames.biopsyResult} WHERE id_patient = ?`,
-                        [patientId]
-                    ).then(() => {
-                        const biopsyInserts: Promise<unknown>[] = []
-                        if (mapped.coreBiopsyResult) {
-                            biopsyInserts.push(
-                                runInsert(TableNames.biopsyResult, {
-                                    ...mapped.coreBiopsyResult,
-                                    id_patient: patientId,
-                                })
-                            )
-                        }
-                        if (mapped.openBiopsyResult) {
-                            biopsyInserts.push(
-                                runInsert(TableNames.biopsyResult, {
-                                    ...mapped.openBiopsyResult,
-                                    id_patient: patientId,
-                                })
-                            )
-                        }
-                        return Promise.all(biopsyInserts)
-                    })
-                )
-
-                // 5. Replace histopathology
-                updatePromises.push(
-                    runDelete(
-                        TableNames.histopathology,
-                        patientId,
-                        'id_patient'
-                    ).then(() => {
-                        if (mapped.histopathologyResult) {
-                            return runInsert(TableNames.histopathology, {
-                                ...mapped.histopathologyResult,
-                                id_patient: patientId,
-                            })
-                        }
-                    })
-                )
-
-                // 6. Replace staging for current edition only (preserving other editions)
-                if (mapped.patientStaging) {
-                    updatePromises.push(
-                        runQueryAll(
-                            `DELETE FROM ${TableNames.patientStaging} WHERE id_patient = ? AND id_edition = ?`,
-                            [patientId, mapped.patientStaging.id_edition]
-                        ).then(() =>
-                            runInsert(TableNames.patientStaging, {
-                                ...mapped.patientStaging,
-                                id_patient: patientId,
-                            })
-                        )
-                    )
-                }
-
-                // 7. Replace attachments
-                updatePromises.push(
-                    runQueryAll(
-                        `DELETE FROM ${TableNames.attachment} WHERE id_patient = ?`,
-                        [patientId]
-                    ).then(() => {
-                        return Promise.all(
-                            mapped.attachments.map((attachment) =>
-                                runInsert(TableNames.attachment, {
-                                    ...attachment,
-                                    id_patient: patientId,
-                                })
-                            )
-                        )
-                    })
-                )
-
-                Promise.all(updatePromises)
-                    .then(() => {
-                        db.run('COMMIT', (err) => {
-                            if (err) {
-                                db.run('ROLLBACK')
-                                reject(err)
-                            } else {
-                                resolve(patientId)
-                            }
-                        })
-                    })
-                    .catch((err) => {
-                        db.run('ROLLBACK')
-                        reject(err)
-                    })
-            })
-        })
-    } catch (err) {
-        console.error('Error updating patient:', err)
-        return null
-    }
+    return withTransaction(() => {
+        runUpdate(TableNames.patient, patientId, { ...mapped.base })
+        deleteReplacedRows(mapped, patientId)
+        insertRelatedRows(mapped, patientId)
+        return patientId
+    })
 }
 
 export const savePatient = async (data: PatientDto): Promise<number | null> => {
@@ -415,10 +199,11 @@ export const savePatient = async (data: PatientDto): Promise<number | null> => {
     }
 }
 
-export const getPatient = async (id: number): Promise<PatientDto | null> => {
+// Synchronous, so that it can run inside a transaction.
+const loadPatient = (id: number): PatientDto | null => {
     try {
         // Get base patient
-        const patient = await runQuery<PatientEntity>(
+        const patient = runQuery<PatientEntity>(
             `SELECT *FROM ${TableNames.patient} WHERE id = ?`,
             [id]
         )
@@ -426,49 +211,39 @@ export const getPatient = async (id: number): Promise<PatientDto | null> => {
         if (!patient) return null
 
         // Get related entities
-        const [
-            malignant,
-            benign,
-            malignantParotid,
-            malignantSubmandibular,
-            biopsies,
-            histopathology,
-            staging,
-            attachments,
-        ] = await Promise.all([
-            runQuery<MalignantPatientEntity>(
-                `SELECT *FROM ${TableNames.malignantPatient} WHERE id_patient = ?`,
-                [id]
-            ),
-            runQuery<BenignPatientEntity>(
-                `SELECT *FROM ${TableNames.benignPatient} WHERE id_patient = ?`,
-                [id]
-            ),
-            runQuery<MalignantParotidSpecificEntity>(
-                `SELECT *FROM ${TableNames.malignantParotidSpecific} WHERE id_malignant_patient = ?`,
-                [id]
-            ),
+        const malignant = runQuery<MalignantPatientEntity>(
+            `SELECT *FROM ${TableNames.malignantPatient} WHERE id_patient = ?`,
+            [id]
+        )
+        const benign = runQuery<BenignPatientEntity>(
+            `SELECT *FROM ${TableNames.benignPatient} WHERE id_patient = ?`,
+            [id]
+        )
+        const malignantParotid = runQuery<MalignantParotidSpecificEntity>(
+            `SELECT *FROM ${TableNames.malignantParotidSpecific} WHERE id_malignant_patient = ?`,
+            [id]
+        )
+        const malignantSubmandibular =
             runQuery<MalignantSubmandibularSpecificEntity>(
                 `SELECT *FROM ${TableNames.malignantSubmandibularSpecific} WHERE id_malignant_patient = ?`,
                 [id]
-            ),
-            runQueryAll<BiopsyResultEntity>(
-                `SELECT *FROM ${TableNames.biopsyResult} WHERE id_patient = ?`,
-                [id]
-            ),
-            runQuery<HistopathologyEntity>(
-                `SELECT *FROM ${TableNames.histopathology} WHERE id_patient = ?`,
-                [id]
-            ),
-            runQuery<PatientStagingEntity>(
-                `SELECT *FROM ${TableNames.patientStaging} WHERE id_patient = ?`,
-                [id]
-            ),
-            runQueryAll<AttachmentEntity>(
-                `SELECT *FROM ${TableNames.attachment} WHERE id_patient = ?`,
-                [id]
-            ),
-        ])
+            )
+        const biopsies = runQueryAll<BiopsyResultEntity>(
+            `SELECT *FROM ${TableNames.biopsyResult} WHERE id_patient = ?`,
+            [id]
+        )
+        const histopathology = runQuery<HistopathologyEntity>(
+            `SELECT *FROM ${TableNames.histopathology} WHERE id_patient = ?`,
+            [id]
+        )
+        const staging = runQuery<PatientStagingEntity>(
+            `SELECT *FROM ${TableNames.patientStaging} WHERE id_patient = ?`,
+            [id]
+        )
+        const attachments = runQueryAll<AttachmentEntity>(
+            `SELECT *FROM ${TableNames.attachment} WHERE id_patient = ?`,
+            [id]
+        )
 
         const coreBiopsy = biopsies.find((b) => b.biopsy_type === 'core')
         const openBiopsy = biopsies.find((b) => b.biopsy_type === 'open')
@@ -487,7 +262,7 @@ export const getPatient = async (id: number): Promise<PatientDto | null> => {
                 staging.pathological_grade_id,
             ].filter((id): id is number => id != null)
             if (ids.length > 0) {
-                tnmValues = await getTnmValuesByIds(ids)
+                tnmValues = loadTnmValuesByIds(ids)
             }
         }
 
@@ -514,11 +289,14 @@ export const getPatient = async (id: number): Promise<PatientDto | null> => {
     }
 }
 
+export const getPatient = async (id: number): Promise<PatientDto | null> =>
+    loadPatient(id)
+
 export const deletePatient = async (data: PatientDto): Promise<boolean> => {
     try {
         const patientId = data.id as number
         // CASCADE will handle related tables
-        await runDelete(TableNames.patient, patientId)
+        runDelete(TableNames.patient, patientId)
         return true
     } catch (err) {
         console.error('Error deleting patient:', err)
@@ -526,11 +304,12 @@ export const deletePatient = async (data: PatientDto): Promise<boolean> => {
     }
 }
 
-const fetchFullPatients = async (ids: number[]): Promise<PatientDto[]> => {
-    const promises = ids.map((id) => getPatient(id))
-    const results = await Promise.all(promises)
-    return results.filter((p): p is PatientDto => p !== null)
-}
+// Outside a transaction SQLite locks the file again for every query, which
+// makes long lists several times slower.
+const fetchFullPatients = (ids: number[]): PatientDto[] =>
+    withTransaction(() =>
+        ids.map(loadPatient).filter((p): p is PatientDto => p !== null)
+    )
 
 // =============================================
 // Query Operations
@@ -538,7 +317,7 @@ const fetchFullPatients = async (ids: number[]): Promise<PatientDto[]> => {
 
 export const getAllPatients = async (): Promise<PatientDto[]> => {
     try {
-        const patients = await runQueryAll<PatientEntity>(
+        const patients = runQueryAll<PatientEntity>(
             `SELECT id FROM ${TableNames.patient}`
         )
 
@@ -561,7 +340,7 @@ export const getPatientsInStudy = async (
     `
 
     try {
-        const patients = await runQueryAll<PatientDto>(query, [idStudy])
+        const patients = runQueryAll<PatientDto>(query, [idStudy])
 
         const ids = patients.map((p) => p.id as number)
         return fetchFullPatients(ids)
@@ -576,7 +355,7 @@ export const getPatientsByType = async (
     try {
         const { tumorType, tumorLocation } = formTypeToTumorInfo(formType)
 
-        const patients = await runQueryAll<PatientEntity>(
+        const patients = runQueryAll<PatientEntity>(
             `SELECT id FROM ${TableNames.patient} WHERE tumor_type = ?AND tumor_location = ?`,
             [tumorType, tumorLocation]
         )
@@ -668,7 +447,7 @@ export const getFilteredPatients = async (
             params.push(...filter.histopatologie_vysledek)
         }
 
-        const patients = await runQueryAll<PatientEntity>(query, params)
+        const patients = runQueryAll<PatientEntity>(query, params)
 
         const ids = patients.map((p) => p.id)
         return fetchFullPatients(ids)
@@ -689,7 +468,7 @@ export const searchPatientsByNameSurnameRC = async (
         `
         const searchPattern = `%${search}%`
 
-        const patients = await runQueryAll<PatientEntity>(query, [
+        const patients = runQueryAll<PatientEntity>(query, [
             searchPattern,
             searchPattern,
         ])
@@ -715,13 +494,13 @@ export const getPlannedPatientsBetweenDates = async (
             WHERE next_follow_up BETWEEN ? AND ?
         `
 
-        const patients = await runQueryAll<PatientEntity>(query, [
+        const patients = runQueryAll<PatientEntity>(query, [
             startDateFormatted,
             endDateFormatted,
         ])
 
         const ids = patients.map((p) => p.id)
-        const fullPatients = await fetchFullPatients(ids)
+        const fullPatients = fetchFullPatients(ids)
 
         // Group by date
         const plannedPatientsMap: PlannedPatientsMapDto = {}
@@ -779,7 +558,7 @@ export const getKaplanMeierData = async (
             const histologyTypeId = HistologyTypeMapper.mapKeyToId(
                 histopatologieVysledek
             )
-            const rows = await runQueryAll<{
+            const rows = runQueryAll<{
                 rok_diagnozy: string
                 datum_umrti?: string
                 datum_prokazani_recidivy?: string
@@ -897,7 +676,7 @@ export const getTnmDistribution = async (
         pathological_stage: string | null
     }
 
-    const rows = await runQueryAll<Row>(query, [...patientIds, editionId])
+    const rows = runQueryAll<Row>(query, [...patientIds, editionId])
 
     const inc = (obj: Record<string, number>, key: string | null) => {
         if (key) obj[key] = (obj[key] || 0) + 1
@@ -988,7 +767,7 @@ const getChiSquareCount = async (
 
     const query = `SELECT COUNT(DISTINCT p.id) as count FROM ${TableNames.patient} p ${joinClause} WHERE p.tumor_type = 'malignant' ${whereClause}`
 
-    const result = await runQuery<{ count: number }>(query, params)
+    const result = runQuery<{ count: number }>(query, params)
     return result?.count ?? 0
 }
 
@@ -1153,7 +932,7 @@ const getTTestGroupData = async (
 
     const query = `SELECT DISTINCT p.id FROM ${TableNames.patient} p ${joinClause} WHERE p.tumor_type = 'malignant' ${whereClause}`
 
-    const patients = await runQueryAll<PatientEntity>(query, filters.params)
+    const patients = runQueryAll<PatientEntity>(query, filters.params)
 
     const ids = patients.map((p) => p.id)
     return fetchFullPatients(ids)
@@ -1164,7 +943,7 @@ const getTTestGroupData = async (
 // =============================================
 
 export const countMalignantPatients = async (): Promise<number> => {
-    const result = await runQuery<{ count: number }>(
+    const result = runQuery<{ count: number }>(
         `SELECT COUNT(*) as count FROM ${TableNames.patient} WHERE tumor_type = 'malignant'`
     )
     return result?.count ?? 0

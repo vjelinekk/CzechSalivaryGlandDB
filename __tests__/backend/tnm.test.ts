@@ -248,6 +248,20 @@ describe('patient staging', () => {
         ])
     })
 
+    test('clears the values missing from an update', async () => {
+        const id = await savePatientStaging(clinicalTnm9())
+
+        await savePatientStaging({
+            id_patient: patientId,
+            id_edition: TNM9.edition,
+            clinical_t_id: TNM9.T2,
+        } as PatientStagingEntity)
+
+        expect(await getAllPatientStagings(patientId)).toEqual([
+            { id, ...staging(TNM9.edition, { clinical_t_id: TNM9.T2 }) },
+        ])
+    })
+
     test('keeps one staging per edition', async () => {
         const tnm9Id = await savePatientStaging(clinicalTnm9())
         const tnm8 = staging(TNM8.edition, {

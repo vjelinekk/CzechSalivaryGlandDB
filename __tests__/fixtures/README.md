@@ -22,6 +22,15 @@ The fixture represents an old database, so do not regenerate it with newer code.
 
 `dbV309.ts` exports the fixture's path, password and key for the tests.
 
+## `db-v3.0.4.sqlite`
+
+A database with the schema and seed data of CSGDB v3.0.4, built from the
+queries in `src/backend/dbManager.ts` of the `v3.0.4` tag. It lacks columns
+added later (e.g. `patient.diagnosis_date`), so restoring it must be refused.
+It holds one unencrypted patient, `Synthetic Patient 304`, in one study.
+
+`dbV304.ts` exports the fixture's path.
+
 ## `syntheticPatients.ts`
 
 Patients that backend tests save through the repository functions.

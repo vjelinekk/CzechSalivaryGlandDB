@@ -2,10 +2,16 @@ import { TnmEditionEntity } from '../db-entities/TnmEditionEntity'
 import { TnmValueDefinitionEntity } from '../db-entities/TnmValueDefinitionEntity'
 import { TnmStageRuleEntity } from '../db-entities/TnmStageRuleEntity'
 import { PatientStagingEntity } from '../db-entities/PatientStagingEntity'
-import { runQuery, runQueryAll, runInsert, runDelete } from './dbHelpers'
+import {
+    runQuery,
+    runQueryAll,
+    runInsert,
+    runWrite,
+    runDelete,
+} from './dbHelpers'
 
 export const getActiveEdition = async (): Promise<TnmEditionEntity | null> => {
-    const row = await runQuery<TnmEditionEntity>(
+    const row = runQuery<TnmEditionEntity>(
         'SELECT * FROM tnm_edition WHERE is_active = 1 LIMIT 1'
     )
     return row ?? null
@@ -14,7 +20,7 @@ export const getActiveEdition = async (): Promise<TnmEditionEntity | null> => {
 export const getTnmEditionById = async (
     editionId: number
 ): Promise<TnmEditionEntity | null> => {
-    const row = await runQuery<TnmEditionEntity>(
+    const row = runQuery<TnmEditionEntity>(
         'SELECT * FROM tnm_edition WHERE id = ?',
         [editionId]
     )
@@ -46,21 +52,22 @@ export const getTnmValuesByEdition = async (
 export const getTnmValueById = async (
     valueId: number
 ): Promise<TnmValueDefinitionEntity | null> => {
-    const row = await runQuery<TnmValueDefinitionEntity>(
+    const row = runQuery<TnmValueDefinitionEntity>(
         'SELECT * FROM tnm_value_definition WHERE id = ?',
         [valueId]
     )
     return row ?? null
 }
 
-export const getTnmValuesByIds = async (
+// Synchronous, so that it can run inside a transaction.
+export const loadTnmValuesByIds = (
     ids: number[]
-): Promise<Map<number, TnmValueDefinitionEntity>> => {
+): Map<number, TnmValueDefinitionEntity> => {
     const validIds = ids.filter((id) => id != null)
     if (validIds.length === 0) return new Map()
 
     const placeholders = validIds.map(() => '?').join(', ')
-    const rows = await runQueryAll<TnmValueDefinitionEntity>(
+    const rows = runQueryAll<TnmValueDefinitionEntity>(
         `SELECT * FROM tnm_value_definition WHERE id IN (${placeholders})`,
         validIds
     )
@@ -72,6 +79,10 @@ export const getTnmValuesByIds = async (
     }
     return map
 }
+
+export const getTnmValuesByIds = async (
+    ids: number[]
+): Promise<Map<number, TnmValueDefinitionEntity>> => loadTnmValuesByIds(ids)
 
 export const getStageRulesByEdition = async (
     editionId: number
@@ -112,7 +123,7 @@ export const calculateStage = async (
 export const getPatientStaging = async (
     patientId: number
 ): Promise<PatientStagingEntity | null> => {
-    const row = await runQuery<PatientStagingEntity>(
+    const row = runQuery<PatientStagingEntity>(
         'SELECT * FROM patient_staging WHERE id_patient = ?',
         [patientId]
     )
@@ -123,7 +134,7 @@ export const getPatientStagingByEdition = async (
     patientId: number,
     editionId: number
 ): Promise<PatientStagingEntity | null> => {
-    const row = await runQuery<PatientStagingEntity>(
+    const row = runQuery<PatientStagingEntity>(
         'SELECT * FROM patient_staging WHERE id_patient = ? AND id_edition = ?',
         [patientId, editionId]
     )
@@ -174,7 +185,7 @@ const insertPatientStaging = async (
 const updatePatientStaging = async (
     staging: PatientStagingEntity
 ): Promise<number | null> => {
-    await runQueryAll(
+    runWrite(
         `UPDATE patient_staging SET
             clinical_t_id = ?,
             clinical_n_id = ?,
@@ -204,6 +215,6 @@ const updatePatientStaging = async (
 export const deletePatientStaging = async (
     patientId: number
 ): Promise<boolean> => {
-    await runDelete('patient_staging', patientId, 'id_patient')
+    runDelete('patient_staging', patientId, 'id_patient')
     return true
 }

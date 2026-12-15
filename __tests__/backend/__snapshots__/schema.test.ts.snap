@@ -1229,7 +1229,17 @@ exports[`initSchema builds the schema and seed data on an empty file 1`] = `
     ],
   },
   "indexes": {
-    "attachment": [],
+    "attachment": [
+      {
+        "columns": [
+          "id_patient",
+        ],
+        "name": "idx_attachment_patient",
+        "origin": "c",
+        "partial": 0,
+        "unique": 0,
+      },
+    ],
     "benign_patient": [],
     "biopsy_result": [
       {
@@ -1310,7 +1320,17 @@ exports[`initSchema builds the schema and seed data on an empty file 1`] = `
     ],
     "password": [],
     "patient": [],
-    "patient_staging": [],
+    "patient_staging": [
+      {
+        "columns": [
+          "id_patient",
+        ],
+        "name": "idx_patient_staging_patient",
+        "origin": "c",
+        "partial": 0,
+        "unique": 0,
+      },
+    ],
     "sqlite_sequence": [],
     "study": [],
     "tnm_edition": [],
@@ -1326,6 +1346,13 @@ exports[`initSchema builds the schema and seed data on an empty file 1`] = `
       "type": "index",
     },
     {
+      "name": "idx_attachment_patient",
+      "sql": "CREATE INDEX idx_attachment_patient
+     ON attachment (id_patient)",
+      "tbl_name": "attachment",
+      "type": "index",
+    },
+    {
       "name": "idx_biopsy_unique_type",
       "sql": "CREATE UNIQUE INDEX idx_biopsy_unique_type 
      ON biopsy_result (id_patient, biopsy_type)",
@@ -1337,6 +1364,13 @@ exports[`initSchema builds the schema and seed data on an empty file 1`] = `
       "sql": "CREATE UNIQUE INDEX idx_patient_prediction 
      ON ml_prediction (id_patient, model_type, algorithm)",
       "tbl_name": "ml_prediction",
+      "type": "index",
+    },
+    {
+      "name": "idx_patient_staging_patient",
+      "sql": "CREATE INDEX idx_patient_staging_patient
+     ON patient_staging (id_patient)",
+      "tbl_name": "patient_staging",
       "type": "index",
     },
     {

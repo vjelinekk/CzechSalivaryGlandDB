@@ -34,7 +34,7 @@ export const insertPasswordRow = async (
     usingEncryption: boolean
 ) => {
     const hashedPassword = hashPassword(password)
-    await runInsert(PASSWORD_TABLE, {
+    runInsert(PASSWORD_TABLE, {
         password: hashedPassword,
         using_encryption: usingEncryption ? 1 : 0,
     })
@@ -56,7 +56,7 @@ export const insertPassword = async (password: string) => {
     const hashedPassword = hashPassword(password)
 
     // Insert the hashed password into the database
-    await runInsert(PASSWORD_TABLE, { password: hashedPassword })
+    runInsert(PASSWORD_TABLE, { password: hashedPassword })
 }
 
 /**
@@ -66,7 +66,7 @@ export const insertPassword = async (password: string) => {
 export const insertUsingEncryption = async (enabled: boolean) => {
     const enabledNumber = enabled ? 1 : 0
 
-    await runInsert(PASSWORD_TABLE, { using_encryption: enabledNumber })
+    runInsert(PASSWORD_TABLE, { using_encryption: enabledNumber })
 }
 
 /**

@@ -10,7 +10,7 @@ Czech Salivary Gland Database (CSGDB) is an Electron-based desktop application f
 
 -   **Electron 29** with TypeScript
 -   **React 18** with Material-UI (MUI)
--   **SQLite3** for local database
+-   **SQLite** (built-in `node:sqlite`) for local database
 -   **Electron Forge** for building and packaging
 -   **Webpack** for bundling
 -   **Jest** with React Testing Library for testing
@@ -160,7 +160,7 @@ The app includes statistical tools for medical research:
 ### Database Location
 
 -   Development: `CSGDB/db.sqlite`
--   Production: Packaged as extra resource (see `forge.config.ts`)
+-   Production: `resources/db.sqlite`, created on first launch by `initSchema()` (never bundled in the installer)
 -   Path resolution in `src/backend/dbManager.ts` handles both packaged and development modes
 
 ### CRUD Operations

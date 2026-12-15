@@ -24,6 +24,7 @@ import { TnmValueDefinitionDto } from './dtos/TnmValueDefinitionDto'
 import { MLTrainingResultDto } from './dtos/MLTrainingResultDto'
 import { MLPredictionResultDto } from './dtos/MLPredictionResultDto'
 import { MLModelInfoDto } from './dtos/MLModelInfoDto'
+import { RestoreBackupResultDto } from './dtos/RestoreBackupResultDto'
 
 declare global {
     interface Window {
@@ -165,7 +166,7 @@ declare global {
         }
         backUp: {
             backUp: () => Promise<void>
-            loadBackUp: () => Promise<void>
+            loadBackUp: () => Promise<RestoreBackupResultDto>
         }
         ml: {
             trainModel: (
