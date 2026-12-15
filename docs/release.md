@@ -33,16 +33,30 @@ git tag v2.0.2
 git push origin v2.0.2
 ```
 
-## What Happens Next? (Automated Workflows)
+## What Happens Next? (Automated Workflow)
 
-Once the tag is pushed, two GitHub Actions are triggered:
+The tag triggers **Release and Publish** (`release_tag.yml`), which:
 
-1.  **Release and Publish (`release_tag.yml`):**
-    - Triggered by: The new tag `v*`.
-    - Action: Creates a GitHub Release, uploads the release notes, builds the Linux/Unix ML engine, and publishes the Linux artifacts (deb, rpm).
-2.  **Release (`release.yml`):**
-    - Triggered by: The creation of the GitHub Release by the first workflow.
-    - Action: Builds the Windows ML engine and publishes the Windows artifacts (exe, zip).
+1. Checks that the release notes exist and creates the GitHub Release.
+2. Builds the Windows ML engine and publishes the Windows installer (`Setup.exe`, `.nupkg`, `RELEASES`).
+
+Tags with a hyphen (e.g. `v3.1.0-beta.1`) are ignored by this workflow.
+
+## Publishing a Beta (Pre-release)
+
+Use a beta to let a doctor try a version before the stable release. Push a `vX.Y.Z-beta.N` tag; no version bump or release notes file is needed:
+
+```bash
+git tag v3.1.0-beta.1
+git push origin v3.1.0-beta.1
+```
+
+**Publish Pre-release** (`prerelease.yml`) runs the tests, builds the installer, smoke-checks the packaged app and only then creates a GitHub pre-release. The latest stable release stays marked as "Latest".
+
+- The beta is named `csgdb-beta`, so it installs next to the stable version with its own database, shortcut and ML models.
+- To try it with existing data, back up the database in the stable version and restore the backup in the beta.
+- Installing a newer beta starts with an empty database again. Back up the beta database first if you want to keep it.
+- Pre-releases are visible to anyone who can see the repository.
 
 ## Troubleshooting
 

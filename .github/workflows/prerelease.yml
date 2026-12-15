@@ -1,0 +1,84 @@
+name: Publish Pre-release
+
+on:
+    push:
+        tags:
+            - 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+'
+
+jobs:
+    test:
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Setup NodeJS
+              uses: actions/setup-node@v4
+              with:
+                  node-version-file: .nvmrc
+
+            - run: npm install
+
+            - run: npm run test
+
+    publish_windows:
+        needs: test
+        runs-on: windows-latest
+        permissions:
+            contents: write
+
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Setup NodeJS
+              uses: actions/setup-node@v4
+              with:
+                  node-version-file: .nvmrc
+
+            - name: Setup Python
+              uses: actions/setup-python@v5
+              with:
+                  python-version: '3.14'
+
+            - name: Build ML Engine (Windows)
+              shell: bash
+              run: |
+                  cd python-ml-engine
+                  pip install -r requirements.txt
+                  pip install pyinstaller
+                  ./build.sh
+                  cd ..
+                  mkdir ml_engine
+                  mv python-ml-engine/dist/ml_engine.exe ml_engine/
+
+            - run: npm install
+
+            # The database lives inside the installation folder, so a beta sharing
+            # the stable name would replace the user's installation and its data.
+            - name: Set beta name and version
+              shell: bash
+              run: npm pkg set name=csgdb-beta productName=csgdb-beta version="${GITHUB_REF_NAME#v}"
+
+            - run: npm run make
+
+            - name: Smoke-check database in packaged app
+              shell: bash
+              timeout-minutes: 5
+              run: ./out/csgdb-beta-win32-x64/csgdb-beta.exe --smoke-db
+
+            - name: Create GitHub pre-release
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  cd out/make/squirrel.windows/x64
+                  for file in *' '*; do mv "$file" "${file// /-}"; done
+                  gh release create "$GITHUB_REF_NAME" * \
+                      --repo "$GITHUB_REPOSITORY" \
+                      --verify-tag \
+                      --prerelease \
+                      --title "Beta $GITHUB_REF_NAME" \
+                      --generate-notes \
+                      --notes "**Testovací verze.** Instaluje se jako \`csgdb-beta\` vedle ostré verze a má vlastní prázdnou databázi. Ostrá data dál zadávejte do ostré verze. Instalace novější bety databázi bety nepřenáší, předtím si ji zazálohujte."
