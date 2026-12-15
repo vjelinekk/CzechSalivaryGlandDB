@@ -14,7 +14,7 @@ import { rendererConfig } from './webpack.renderer.config'
 const config: ForgeConfig = {
     packagerConfig: {
         asar: true,
-        extraResource: ['db.sqlite', 'ml_engine', 'pretrained-models'],
+        extraResource: ['ml_engine', 'pretrained-models'],
     },
     rebuildConfig: {},
     makers: [

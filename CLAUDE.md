@@ -160,7 +160,7 @@ The app includes statistical tools for medical research:
 ### Database Location
 
 -   Development: `CSGDB/db.sqlite`
--   Production: Packaged as extra resource (see `forge.config.ts`)
+-   Production: `resources/db.sqlite`, created on first launch by `initSchema()` (never bundled in the installer)
 -   Path resolution in `src/backend/dbManager.ts` handles both packaged and development modes
 
 ### CRUD Operations

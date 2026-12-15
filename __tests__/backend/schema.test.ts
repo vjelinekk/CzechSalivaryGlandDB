@@ -7,7 +7,6 @@ import { insertStudy } from '../../src/backend/repositories/studyRepository'
 import { StudyTypeEnum } from '../../src/ipc/dtos/enums/StudyTypeEnum'
 import { describeSchema, dumpContents } from './helpers/sqliteInspector'
 
-const BUNDLED_DB = path.resolve(__dirname, '../../db.sqlite')
 const FIXTURE_V3_0_9 = path.resolve(__dirname, '../fixtures/db-v3.0.9.sqlite')
 const NOT_OPEN_ERROR = 'Database is not open. Call openDb() first.'
 
@@ -59,11 +58,11 @@ describe('initSchema', () => {
         }
     })
 
-    test('builds the same schema as the bundled db.sqlite', async () => {
+    test('builds the same schema as a database from v3.0.9', async () => {
         await openDb(dbPath)
 
         expect(withoutAddedIndexes(describeSchema(dbPath))).toEqual(
-            withoutAddedIndexes(describeSchema(BUNDLED_DB))
+            withoutAddedIndexes(describeSchema(FIXTURE_V3_0_9))
         )
     })
 
