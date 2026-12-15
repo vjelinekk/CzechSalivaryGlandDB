@@ -15,7 +15,7 @@ import {
 export const insertStudy = async (data: StudyDto): Promise<number | null> => {
     try {
         const entity = StudyMapper.toPersistence(data)
-        return await runInsert(TableNames.study, { ...entity })
+        return runInsert(TableNames.study, { ...entity })
     } catch (err) {
         return null
     }
@@ -24,7 +24,7 @@ export const insertStudy = async (data: StudyDto): Promise<number | null> => {
 export const updateStudy = async (data: StudyDto): Promise<number | null> => {
     try {
         const entity = StudyMapper.toPersistence(data)
-        await runUpdate(TableNames.study, data.id as number, { ...entity })
+        runUpdate(TableNames.study, data.id as number, { ...entity })
         return data.id as number
     } catch (err) {
         return null
@@ -32,7 +32,7 @@ export const updateStudy = async (data: StudyDto): Promise<number | null> => {
 }
 
 export const saveStudy = async (data: StudyDto): Promise<number | null> => {
-    const existingStudy = await runQuery<StudyEntity>(
+    const existingStudy = runQuery<StudyEntity>(
         `SELECT *FROM ${TableNames.study} WHERE id = ?`,
         [data.id]
     )
@@ -47,7 +47,7 @@ export const insertPatientToStudy = async (
     data: PatientInStudyDto
 ): Promise<boolean> => {
     try {
-        await runInsert(TableNames.isInStudy, {
+        runInsert(TableNames.isInStudy, {
             id_study: data.id_study,
             id_patient: data.id_patient,
         })
@@ -63,7 +63,7 @@ export const updatePatientsStudies = async (
 ): Promise<boolean> => {
     try {
         // Delete all existing study associations for this patient
-        await runDeleteWhere(TableNames.isInStudy, [
+        runDeleteWhere(TableNames.isInStudy, [
             { column: 'id_patient', value: patientId },
         ])
 
@@ -84,7 +84,7 @@ export const updatePatientsStudies = async (
 
 export const getStudies = async (): Promise<StudyDto[]> => {
     try {
-        const entities = await runQueryAll<StudyEntity>(
+        const entities = runQueryAll<StudyEntity>(
             `SELECT * FROM ${TableNames.study}`
         )
         return StudyMapper.toDtoList(entities)
@@ -102,7 +102,7 @@ export const getStudiesByFormType = async (
         WHERE study_type = ? OR study_type = 4
     `
     try {
-        const entities = await runQueryAll<StudyEntity>(query, [formType])
+        const entities = runQueryAll<StudyEntity>(query, [formType])
         return StudyMapper.toDtoList(entities)
     } catch (err) {
         return []
@@ -120,7 +120,7 @@ export const getStudiesByPatientId = async (
     `
 
     try {
-        const entities = await runQueryAll<StudyEntity>(query, [patientId])
+        const entities = runQueryAll<StudyEntity>(query, [patientId])
         return StudyMapper.toDtoList(entities)
     } catch (err) {
         return []
@@ -131,7 +131,7 @@ export const deletePatientFromAllStudies = async (
     patientId: number
 ): Promise<boolean> => {
     try {
-        await runDeleteWhere(TableNames.isInStudy, [
+        runDeleteWhere(TableNames.isInStudy, [
             { column: 'id_patient', value: patientId },
         ])
         return true
@@ -145,7 +145,7 @@ export const deletePatientFromStudy = async (
     patientId: number
 ): Promise<boolean> => {
     try {
-        await runDeleteWhere(TableNames.isInStudy, [
+        runDeleteWhere(TableNames.isInStudy, [
             { column: 'id_study', value: studyId },
             { column: 'id_patient', value: patientId },
         ])
@@ -158,7 +158,7 @@ export const deletePatientFromStudy = async (
 export const deleteStudy = async (data: StudyDto): Promise<boolean> => {
     const id = data.id as number
     try {
-        await runDelete(TableNames.study, id)
+        runDelete(TableNames.study, id)
         // Note: is_in_study entries will be deleted automatically via CASCADE
         return true
     } catch (err) {

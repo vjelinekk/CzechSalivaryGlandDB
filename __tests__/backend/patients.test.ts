@@ -89,6 +89,23 @@ describe('saving and loading a patient', () => {
         }
     )
 
+    test('changes nothing when an update fails', async () => {
+        const id = await savePatient(fullPatient(FormType.parotidMalignant))
+        const before = dumpContents(dbPath)
+
+        await expect(
+            savePatient(
+                fullPatient(FormType.parotidMalignant, {
+                    id,
+                    jmeno: 'Changed',
+                    t_klasifikace_klinicka_id: 99999,
+                })
+            )
+        ).rejects.toThrow('FOREIGN KEY constraint failed')
+
+        expect(dumpContents(dbPath)).toEqual(before)
+    })
+
     test('loads empty values as null', async () => {
         const id = await savePatient({
             form_type: FormType.parotidMalignant,
@@ -174,6 +191,23 @@ describe('saving and loading a patient', () => {
                 is_alive: 1,
             }),
         ])
+    })
+
+    // An XLSX cell can hold a number or formatted text where text is expected.
+    test.each([
+        ['a whole number', 1, '1'],
+        ['a decimal number', 1.5, '1.5'],
+        ['formatted text', { richText: [] }, '[object Object]'],
+    ])('stores %s in a text column as text', async (_name, value, expected) => {
+        const id = await savePatient(
+            fullPatient(FormType.parotidMalignant, {
+                okraj_resekce_histopatologie: value,
+            } as object)
+        )
+
+        expect((await getPatient(id)).okraj_resekce_histopatologie).toBe(
+            expected
+        )
     })
 
     test('loads ids and numeric values as numbers', async () => {

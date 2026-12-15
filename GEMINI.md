@@ -11,7 +11,7 @@ The application is built using **Electron** and **React**, ensuring cross-platfo
 -   **Runtime:** Node.js, Electron (v29.x)
 -   **Language:** TypeScript
 -   **Frontend:** React (v18.x), Material UI (MUI), Emotion (styling)
--   **Backend (Local):** SQLite (`sqlite3`)
+-   **Backend (Local):** SQLite (`node:sqlite`)
 -   **Build System:** Electron Forge, Webpack
 -   **Testing:** Jest, React Testing Library
 -   **Data Visualization:** Recharts, jStat (statistics)

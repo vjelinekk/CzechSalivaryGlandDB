@@ -1,5 +1,12 @@
-import { db } from '../dbManager'
-import { runQuery, runQueryAll, runInsert, runDelete } from './dbHelpers'
+import {
+    runQuery,
+    runQueryAll,
+    runInsert,
+    runWrite,
+    runDelete,
+    runDeleteWhere,
+    withTransaction,
+} from './dbHelpers'
 import { MLModelEntity } from '../db-entities/MLModelEntity'
 import { MLPredictionEntity } from '../db-entities/MLPredictionEntity'
 
@@ -67,41 +74,15 @@ export const setActiveMLModel = async (id: number): Promise<void> => {
     const model = await getMLModelById(id)
     if (!model) throw new Error('Model not found')
 
-    return new Promise((resolve, reject) => {
-        db.serialize(() => {
-            db.run('BEGIN TRANSACTION')
+    withTransaction(() => {
+        // 1. Deactivate all models of the same type and algorithm
+        runWrite(
+            `UPDATE ml_model SET is_active = 0 WHERE model_type = ? AND algorithm = ?`,
+            [model.model_type, model.algorithm]
+        )
 
-            // 1. Deactivate all models of the same type and algorithm
-            db.run(
-                `UPDATE ml_model SET is_active = 0 WHERE model_type = ? AND algorithm = ?`,
-                [model.model_type, model.algorithm],
-                (err) => {
-                    if (err) {
-                        db.run('ROLLBACK')
-                        reject(err)
-                        return
-                    }
-
-                    // 2. Activate the target model
-                    db.run(
-                        `UPDATE ml_model SET is_active = 1 WHERE id = ?`,
-                        [id],
-                        (err) => {
-                            if (err) {
-                                db.run('ROLLBACK')
-                                reject(err)
-                                return
-                            }
-
-                            db.run('COMMIT', (err) => {
-                                if (err) reject(err)
-                                else resolve()
-                            })
-                        }
-                    )
-                }
-            )
-        })
+        // 2. Activate the target model
+        runWrite(`UPDATE ml_model SET is_active = 1 WHERE id = ?`, [id])
     })
 }
 
@@ -123,20 +104,11 @@ export const saveMLPrediction = async (
     prediction: Omit<MLPredictionEntity, 'id'>
 ): Promise<number> => {
     // Delete existing prediction for this patient/type/alg combo to ensure uniqueness
-    await new Promise((resolve, reject) => {
-        db.run(
-            `DELETE FROM ml_prediction WHERE id_patient = ? AND model_type = ? AND algorithm = ?`,
-            [
-                prediction.id_patient,
-                prediction.model_type,
-                prediction.algorithm,
-            ],
-            (err) => {
-                if (err) reject(err)
-                else resolve(true)
-            }
-        )
-    })
+    runDeleteWhere('ml_prediction', [
+        { column: 'id_patient', value: prediction.id_patient },
+        { column: 'model_type', value: prediction.model_type },
+        { column: 'algorithm', value: prediction.algorithm },
+    ])
 
     return runInsert('ml_prediction', prediction)
 }

@@ -1,7 +1,10 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { Worker } from 'worker_threads'
 import { closeDb, getDb, initSchema, openDb } from '../../src/backend/dbManager'
+import { insertStudy } from '../../src/backend/repositories/studyRepository'
+import { StudyTypeEnum } from '../../src/ipc/dtos/enums/StudyTypeEnum'
 import { describeSchema, dumpContents } from './helpers/sqliteInspector'
 
 const BUNDLED_DB = path.resolve(__dirname, '../../db.sqlite')
@@ -68,7 +71,39 @@ describe('initSchema', () => {
     })
 })
 
+// Holds a write lock on the database from another thread for a moment.
+const lockBriefly = async (file: string) => {
+    const worker = new Worker(
+        `const { DatabaseSync } = require('node:sqlite')
+        const { parentPort, workerData } = require('worker_threads')
+        const db = new DatabaseSync(workerData)
+        db.exec('BEGIN IMMEDIATE')
+        parentPort.postMessage('locked')
+        setTimeout(() => {
+            db.exec('COMMIT')
+            db.close()
+        }, 200)`,
+        { eval: true, workerData: file }
+    )
+    const released = new Promise((resolve) => worker.once('exit', resolve))
+    await new Promise((resolve) => worker.once('message', resolve))
+    return { released }
+}
+
 describe('database access', () => {
+    test('waits for a short lock held by another connection', async () => {
+        await openDb(dbPath)
+        const { released } = await lockBriefly(dbPath)
+
+        const id = await insertStudy({
+            nazev_studie: 'Synthetic study',
+            typ_studie: StudyTypeEnum.special,
+        })
+
+        expect(id).toBe(1)
+        await released
+    })
+
     test('fails with a clear error when the database is not open', () => {
         expect(() => getDb()).toThrow(NOT_OPEN_ERROR)
     })
