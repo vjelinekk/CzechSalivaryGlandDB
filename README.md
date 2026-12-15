@@ -173,7 +173,7 @@ Využívá algoritmy strojového učení (*Random Survival Forest*, *Cox PH*) pr
 ### Zálohování a obnova databáze
 
 - **Zálohování databáze**: Kliknutím na položku **Zálohovat databázi** v menu a zvolením cílové složky uložíte kompletní kopii databáze (soubor `.sqlite`).
-- **Obnovení databáze ze zálohy**: Kliknutím na položku **Obnovit databázi** vyberete záložní soubor `.sqlite`, kterým nahradíte stávající databázi.
+- **Obnovení databáze ze zálohy**: Kliknutím na položku **Obnovit databázi** vyberete záložní soubor `.sqlite`, kterým nahradíte stávající databázi. Poškozený soubor nebo zálohu z verze 3.0.7 a starší aplikace odmítne a stávající data nezmění. Data ze starší verze přeneste exportem a importem XLSX.
 
 ---
 

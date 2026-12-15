@@ -12,12 +12,6 @@ import {
     IconButton,
     Tooltip,
     styled,
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogContentText,
-    DialogActions,
-    Button,
     Divider,
 } from '@mui/material'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
@@ -38,6 +32,7 @@ import { Language } from '@mui/icons-material'
 import { ImportContext } from './import-context'
 import { useTranslation } from 'react-i18next'
 import { appTranslationKeys } from '../translations'
+import RestoreBackupDialog from './restore-backup-dialog'
 
 // Define drawer widths for open and closed states
 const drawerWidth = 240
@@ -100,12 +95,6 @@ const Menu: React.FC<MenuProps> = ({
 
     const [openLoadBackUpDialog, setOpenLoadBackUpDialog] =
         React.useState(false)
-
-    const handleLoadBackUpConfirm = async () => {
-        setOpenLoadBackUpDialog(false)
-        await window.backUp.loadBackUp()
-        window.location.reload()
-    }
 
     // Define menu items with their icons and components
     const menuItems = [
@@ -640,21 +629,10 @@ const Menu: React.FC<MenuProps> = ({
                             />
                         </ListItemButton>
                     </Tooltip>
-                    <Dialog open={openLoadBackUpDialog}>
-                        <DialogTitle>
-                            {t(appTranslationKeys.databaseRestore)}
-                        </DialogTitle>
-                        <DialogContent>
-                            <DialogContentText>
-                                {t(appTranslationKeys.databaseRestoreWarning)}
-                            </DialogContentText>
-                        </DialogContent>
-                        <DialogActions>
-                            <Button onClick={handleLoadBackUpConfirm}>
-                                {t(appTranslationKeys.understand)}
-                            </Button>
-                        </DialogActions>
-                    </Dialog>
+                    <RestoreBackupDialog
+                        open={openLoadBackUpDialog}
+                        onClose={() => setOpenLoadBackUpDialog(false)}
+                    />
                 </ListItem>
             </List>
         </StyledDrawer>

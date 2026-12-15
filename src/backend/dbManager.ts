@@ -291,6 +291,28 @@ const schemaQueries = [
      ON ml_prediction (id_patient, model_type, algorithm)`,
 ]
 
+const listColumns = (db: DatabaseSync): string[] =>
+    db
+        .prepare(
+            `SELECT t.name || '.' || c.name AS path
+             FROM sqlite_master t JOIN pragma_table_info(t.name) c
+             WHERE t.type = 'table' AND t.name NOT LIKE 'sqlite_%'`
+        )
+        .all()
+        .map((row) => row.path as string)
+
+// Extra tables and columns are fine, a missing one is not.
+export const hasCurrentSchema = (db: DatabaseSync): boolean => {
+    const reference = new DatabaseSync(':memory:')
+    try {
+        schemaQueries.forEach((query) => reference.exec(query))
+        const columns = new Set(listColumns(db))
+        return listColumns(reference).every((column) => columns.has(column))
+    } finally {
+        reference.close()
+    }
+}
+
 // A failed query is logged and the remaining ones still run.
 const runAll = (queries: string[], errorMessage: string) => {
     const db = getDb()

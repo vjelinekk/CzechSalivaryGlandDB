@@ -7,5 +7,5 @@ ipcMain.handle(ipcBackUpChannels.backUp, async () => {
 })
 
 ipcMain.handle(ipcBackUpChannels.loadBackUp, async () => {
-    await restoreBackup()
+    return await restoreBackup()
 })
